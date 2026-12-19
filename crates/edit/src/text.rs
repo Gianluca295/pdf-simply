@@ -137,14 +137,31 @@ pub struct TextEditLayout {
     pub source_rect: [f64; 4],
     pub draft_rect: Option<[f64; 4]>,
     pub overflow: bool,
+    /// PDF Simply: for a refilled paragraph, the lowest point the content below it reaches once
+    /// pushed down (see [`rewrite_block_pushing`]).
+    pub pushed_bottom: Option<f64>,
 }
 
 pub fn text_edit_layout(doc: &Document, page: usize, block: usize, text: &str, style: &BlockStyle) -> Result<TextEditLayout, EditError> {
     let original = text_blocks(doc, page)?;
     let source = original.get(block).ok_or(EditError::Invalid("text block does not exist".into()))?;
     if text == source.editor_text && *style == BlockStyle::default() {
-        return Ok(TextEditLayout { source_rect: source.rect, draft_rect: Some(source.rect), overflow: false });
+        return Ok(TextEditLayout { source_rect: source.rect, draft_rect: Some(source.rect), overflow: false, pushed_bottom: None });
     }
+    let rect = draft_rect(doc, page, block, source, text, style)?;
+    let overflow = rect
+        .is_some_and(|r| r[0] < source.rect[0] - 0.5 || r[1] < source.rect[1] - 0.5 || r[2] > source.rect[2] + 0.5 || r[3] > source.rect[3] + 0.5);
+    let pushed_bottom = if style.reflow == Some(true) {
+        let growth = rect.map_or(0.0, |r| (source.rect[1] - r[1]).max(0.0));
+        below_in_column(doc, page, source.rect)?.iter().map(|o| o.rect[1] - growth).reduce(f64::min)
+    } else {
+        None
+    };
+    Ok(TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, pushed_bottom })
+}
+
+/// The bounds of paragraph `block` rewritten with `text` (measured on a copy).
+fn draft_rect(doc: &Document, page: usize, block: usize, source: &TextBlock, text: &str, style: &BlockStyle) -> Result<Option<[f64; 4]>, EditError> {
     // Subtract the untouched runs by value, rather than by operator offsets: a rewrite may
     // split BT/ET or add font resources. A multiset also handles coincident repeated text.
     let key =
@@ -167,9 +184,7 @@ pub fn text_edit_layout(doc: &Document, page: usize, block: usize, text: &str, s
         }
         rect = Some(rect.map_or(line.rect, |r| [r[0].min(line.rect[0]), r[1].min(line.rect[1]), r[2].max(line.rect[2]), r[3].max(line.rect[3])]));
     }
-    let overflow = rect
-        .is_some_and(|r| r[0] < source.rect[0] - 0.5 || r[1] < source.rect[1] - 0.5 || r[2] > source.rect[2] + 0.5 || r[3] > source.rect[3] + 0.5);
-    Ok(TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow })
+    Ok(rect)
 }
 
 /// Text and graphics state captured for rewriting.
@@ -301,7 +316,11 @@ impl TextBlock {
                 Some(inherited)
             }
             .unwrap_or(inherited);
-            last = source;
+            // A row break belongs to no word: what is typed after one takes the style of the
+            // word before it, not of the run the break happens to precede (PDF Simply).
+            if !ch.is_whitespace() {
+                last = source;
+            }
             let end = byte.saturating_add(ch.len_utf8());
             if let Some((range, _)) = result.last_mut().filter(|(_, prev)| *prev == source) {
                 range.end = end;
@@ -316,7 +335,7 @@ impl TextBlock {
 /// For each character of `new`, the index of the same character in `old`, or `None` when it
 /// was inserted: a greedy alignment that treats all whitespace (row breaks included) as equal
 /// and resynchronises after a local insertion or deletion by looking a little ahead.
-fn align_chars(old: &[char], new: &[char]) -> Vec<Option<usize>> {
+pub(crate) fn align_chars(old: &[char], new: &[char]) -> Vec<Option<usize>> {
     const LOOKAHEAD: usize = 400;
     const WINDOW: usize = 6;
     let same = |a: char, b: char| a == b || (a.is_whitespace() && b.is_whitespace());
@@ -330,6 +349,16 @@ fn align_chars(old: &[char], new: &[char]) -> Vec<Option<usize>> {
     let mut out = vec![None; new.len()];
     let (mut i, mut j) = (0, 0);
     while i < old.len() && j < new.len() {
+        // A source row break facing a space: when the draft reaches its own row break shortly
+        // after and continues as the source does, what comes before it was inserted at the end
+        // of the row (the break is kept), rather than the break having become this space.
+        if old.get(i) == Some(&'\n')
+            && new.get(j).is_some_and(|c| *c != '\n' && c.is_whitespace())
+            && let Some(n) = (1..LOOKAHEAD).find(|n| new.get(j + n) == Some(&'\n') && matches_at(i, j + n))
+        {
+            j += n;
+            continue;
+        }
         if old.get(i).zip(new.get(j)).is_some_and(|(a, b)| same(*a, *b)) {
             if let Some(slot) = out.get_mut(j) {
                 *slot = Some(i);
@@ -345,7 +374,11 @@ fn align_chars(old: &[char], new: &[char]) -> Vec<Option<usize>> {
             (Some(d), Some(n)) if d <= n => i += d,
             (Some(d), None) => i += d,
             (_, Some(n)) => j += n,
+            // A replaced character keeps the style of the one it replaces.
             (None, None) => {
+                if let Some(slot) = out.get_mut(j) {
+                    *slot = Some(i);
+                }
                 i += 1;
                 j += 1;
             }
@@ -1737,6 +1770,47 @@ pub struct RangeStyle {
 }
 
 /// Rewrite paragraph `block` with new text (or its own) and formatting, rewrapped to its width.
+/// PDF Simply: what lies below paragraph `block` in its column (added content, text and
+/// images whose top is under the paragraph's bottom and that overlap it sideways), as targets
+/// with their rectangles and text, so they can be found again after the paragraph is rewritten.
+fn below_in_column(doc: &Document, page: usize, rect: [f64; 4]) -> Result<Vec<crate::EditableObject>, EditError> {
+    Ok(crate::editable_objects(doc, page)?.into_iter().filter(|o| o.rect[3] <= rect[1] + 1.0 && o.rect[0] < rect[2] && o.rect[2] > rect[0]).collect())
+}
+
+/// How far a refilled paragraph grows downwards (user space, positive when it grows).
+fn refill_growth(doc: &Document, page: usize, block: usize, text: &str, style: &BlockStyle) -> Result<f64, EditError> {
+    let source = text_blocks(doc, page)?.into_iter().nth(block).ok_or(EditError::Invalid("text block does not exist".into()))?;
+    Ok(draft_rect(doc, page, block, &source, text, style)?.map_or(0.0, |r| (source.rect[1] - r[1]).max(0.0)))
+}
+
+/// [`rewrite_block`], and for a refilled paragraph ([`BlockStyle::reflow`]) that grows, the
+/// content below it in its column moves down by as much, so the new rows don't overlap it
+/// (PDF Simply). One edit: undo takes back both.
+pub fn rewrite_block_pushing(doc: &mut Document, page: usize, block: usize, text: &str, style: &BlockStyle) -> Result<LineEdit, EditError> {
+    if style.reflow != Some(true) {
+        return rewrite_block(doc, page, block, Some(text), style);
+    }
+    let source = text_blocks(doc, page)?.get(block).map(|b| b.rect).ok_or(EditError::Invalid("text block does not exist".into()))?;
+    let growth = refill_growth(doc, page, block, text, style)?;
+    let below = below_in_column(doc, page, source)?;
+    let edit = rewrite_block(doc, page, block, Some(text), style)?;
+    if growth > 0.5 && !below.is_empty() {
+        let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.5);
+        let mut targets = Vec::new();
+        for now in crate::editable_objects(doc, page)? {
+            if below.iter().any(|o| o.target.kind == now.target.kind && o.text == now.text && near(o.rect, now.rect))
+                && !targets.contains(&now.target)
+            {
+                targets.push(now.target);
+            }
+        }
+        if !targets.is_empty() {
+            crate::move_objects(doc, page, &targets, [0.0, -growth])?;
+        }
+    }
+    Ok(edit)
+}
+
 pub fn rewrite_block(doc: &mut Document, page: usize, block: usize, text: Option<&str>, style: &BlockStyle) -> Result<LineEdit, EditError> {
     rewrite_block_with_limit(doc, page, block, text, style, MAX_TYPE3_GLYPHS)
 }

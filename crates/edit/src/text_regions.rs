@@ -496,6 +496,29 @@ pub(super) fn rewrite_styled_block(
     let mut rows: Vec<Vec<(char, usize, String)>> = Vec::new();
     // Whether each row ends its paragraph (an explicit break or the text's end).
     let mut hard_ends: Vec<bool> = Vec::new();
+    // PDF Simply: the spacing after each explicit break, from the source row boundary it
+    // keeps (found by aligning the draft with the source text); none for a new break.
+    let source_gaps: Vec<f64> = block
+        .rows
+        .windows(2)
+        .map(|rows| {
+            let a = rows[0].first().and_then(|i| lines.get(*i)).map_or(0.0, |l| l.origin.baseline);
+            let b = rows[1].first().and_then(|i| lines.get(*i)).map_or(0.0, |l| l.origin.baseline);
+            (a - b).abs()
+        })
+        .collect();
+    let old_chars: Vec<char> = block.editor_text.chars().collect();
+    let draft_chars: Vec<char> = chars.iter().map(|c| c.0).collect();
+    let aligned = if reflow && draft_chars.len() < 200_000 { crate::text::align_chars(&old_chars, &draft_chars) } else { Vec::new() };
+    let break_gap = |at: usize| -> Option<f64> {
+        let old = aligned.get(at).copied().flatten()?;
+        if old_chars.get(old) != Some(&'\n') {
+            return None;
+        }
+        let boundary = old_chars.iter().take(old).filter(|c| **c == '\n').count();
+        source_gaps.get(boundary).copied().filter(|g| *g > 0.0)
+    };
+    let mut hard_gaps: Vec<Option<f64>> = Vec::new();
     let mut row = Vec::new();
     let mut row_width = 0.0;
     // Wrap at word boundaries, retaining explicit source row breaks and whitespace.
@@ -505,6 +528,7 @@ pub(super) fn rewrite_styled_block(
         if item.0 == '\n' {
             rows.push(std::mem::take(&mut row));
             hard_ends.push(true);
+            hard_gaps.push(break_gap(at));
             row_width = 0.0;
             at += 1;
             continue;
@@ -523,6 +547,7 @@ pub(super) fn rewrite_styled_block(
             }
             rows.push(std::mem::take(&mut row));
             hard_ends.push(false);
+            hard_gaps.push(None);
             row_width = 0.0;
         }
         row.extend_from_slice(word);
@@ -532,6 +557,7 @@ pub(super) fn rewrite_styled_block(
     if !row.is_empty() {
         rows.push(row);
         hard_ends.push(true);
+        hard_gaps.push(None);
     }
     for row in &rows {
         let text: String = row.iter().map(|v| v.0).collect();
@@ -612,7 +638,12 @@ pub(super) fn rewrite_styled_block(
         if even {
             if row_index > 0 {
                 let after_paragraph = hard_ends.get(row_index - 1).copied().unwrap_or(false);
-                baseline -= even_leading + if after_paragraph && paragraph_extra > even_leading * 0.1 { paragraph_extra } else { 0.0 };
+                baseline -= match hard_gaps.get(row_index - 1).copied().flatten() {
+                    // A kept break keeps the spacing it had.
+                    Some(gap) if after_paragraph => gap,
+                    _ if after_paragraph && paragraph_extra > even_leading * 0.1 => even_leading + paragraph_extra,
+                    _ => even_leading,
+                };
             }
         } else if style.line_spacing.is_none()
             && style.size.is_none()

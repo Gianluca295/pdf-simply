@@ -3501,3 +3501,28 @@ fn a_refilled_paragraph_keeps_each_runs_style() {
         assert_eq!(source_at(needle), original_at(needle), "{needle} keeps its run");
     }
 }
+
+/// PDF Simply: a refilled paragraph that grows pushes the paragraph below it down as much,
+/// instead of its new rows being drawn over it.
+#[test]
+fn a_growing_refilled_paragraph_pushes_the_next_one_down() {
+    let content = "BT /F1 12 Tf 72 700 Td (aaa bbb ccc ddd eee fff ggg hhh) Tj ET \
+                   BT /F1 12 Tf 72 686 Td (iii jjj) Tj ET \
+                   BT /F1 12 Tf 72 600 Td (Next paragraph) Tj ET";
+    let mut doc = text_page(content);
+    let blocks = text::text_blocks(&doc, 0).unwrap();
+    let first = blocks.iter().position(|b| b.text.contains("aaa")).unwrap();
+    let next_before = blocks.iter().find(|b| b.text.contains("Next")).unwrap().rect;
+    let draft = "aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo ppp qqq rrr sss ttt uuu vvv www xxx yyy zzz aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk";
+    let style = text::BlockStyle { reflow: Some(true), ..Default::default() };
+    let layout = text::text_edit_layout(&doc, 0, first, draft, &style).unwrap();
+    text::rewrite_block_pushing(&mut doc, 0, first, draft, &style).unwrap();
+    let doc = reopen(&doc);
+    let after = text::text_blocks(&doc, 0).unwrap();
+    let grown = after.iter().find(|b| b.text.contains("aaa")).unwrap().rect;
+    let next_after = after.iter().find(|b| b.text.contains("Next")).unwrap().rect;
+    let growth = blocks[first].rect[1] - grown[1];
+    assert!(growth > 10.0, "the paragraph grew by more than a row: {growth}");
+    assert!((next_before[1] - next_after[1] - growth).abs() < 1.0, "the next paragraph moved down as much ({next_before:?} → {next_after:?})");
+    assert!(layout.pushed_bottom.is_some_and(|b| (b - next_after[1]).abs() < 1.0), "the layout predicts where it ends: {:?}", layout.pushed_bottom);
+}

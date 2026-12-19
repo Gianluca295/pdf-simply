@@ -26,6 +26,8 @@ pub(crate) struct TextBackground {
     received: Option<u64>,
     draft_key: Option<(String, pdfcraft_engine::BlockStyle)>,
     draft_rect: Option<[f64; 4]>,
+    /// Where the content below a refilled paragraph ends once pushed down (PDF Simply).
+    pushed_bottom: Option<f64>,
 }
 
 impl TextBackground {
@@ -44,7 +46,9 @@ impl TextBackground {
         if let Some(ed) = editor {
             let draft_key = (ed.text.clone(), ed.style());
             if self.draft_key.as_ref() != Some(&draft_key) {
-                self.draft_rect = doc.text_edit_layout(ed.page, ed.block, &ed.text, &draft_key.1).ok().and_then(|layout| layout.draft_rect);
+                let layout = doc.text_edit_layout(ed.page, ed.block, &ed.text, &draft_key.1).ok();
+                self.draft_rect = layout.as_ref().and_then(|layout| layout.draft_rect);
+                self.pushed_bottom = layout.and_then(|layout| layout.pushed_bottom);
                 self.draft_key = Some(draft_key);
             }
         }
@@ -130,6 +134,11 @@ pub struct LineEditor {
     /// PDF Simply: the text was refilled on the first keystroke (its soft row breaks joined),
     /// so the rewrite fills the paragraph's width instead of keeping the old rows.
     pub reflowed: bool,
+    /// The spacing after each paragraph break the refill kept, in order (user space).
+    hard_gaps: Vec<f64>,
+    /// A narrow paragraph (short rows) is refilled to the page's text column instead: its
+    /// width in user space (PDF Simply).
+    column: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -203,6 +212,7 @@ impl LineEditor {
             char_spacing: (self.extras.char_spacing != self.extras0.char_spacing).then_some(self.extras.char_spacing),
             scale: (self.extras.scale != self.extras0.scale).then_some(self.extras.scale),
             reflow: self.reflowed.then_some(true),
+            width: self.column,
             ..Default::default()
         };
         if let Some(range) = &self.selection
@@ -760,6 +770,8 @@ pub(crate) fn page_input(
             extras: Extras::default(),
             extras0: Extras::default(),
             reflowed: false,
+            hard_gaps: Vec::new(),
+            column: None,
         });
     }
     true
@@ -926,6 +938,7 @@ fn editor_galley(ui: &egui::Ui, ed: &LineEditor, text: &str, scale: f32, width: 
     let even = ed.reflowed && even_leading.is_finite() && ed.extras.line_spacing <= 0.0 && ed.look.size == ed.look0.size;
     let mut even_baseline = first_baseline;
     let mut previous_ended_paragraph = false;
+    let mut breaks_seen = 0;
     let g = Arc::make_mut(&mut galley);
     let mut bounds = Rect::NOTHING;
     let mut meshes = Rect::NOTHING;
@@ -933,7 +946,15 @@ fn editor_galley(ui: &egui::Ui, ed: &LineEditor, text: &str, scale: f32, width: 
         let (last_baseline, last_rect) = sources.last().copied().unwrap_or((first_baseline, first_rect));
         let (baseline, source_rect, source_baseline) = if even {
             if index > 0 {
-                even_baseline -= even_leading + if previous_ended_paragraph && paragraph_extra > even_leading * 0.1 { paragraph_extra } else { 0.0 };
+                even_baseline -= match ed.hard_gaps.get(breaks_seen).copied().filter(|_| previous_ended_paragraph) {
+                    // A kept break keeps the spacing it had.
+                    Some(gap) => gap,
+                    None if previous_ended_paragraph && paragraph_extra > even_leading * 0.1 => even_leading + paragraph_extra,
+                    None => even_leading,
+                };
+                if previous_ended_paragraph {
+                    breaks_seen += 1;
+                }
             }
             previous_ended_paragraph = placed.ends_with_newline;
             (even_baseline, first_rect, first_baseline)
@@ -993,7 +1014,11 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
     let viewport = view.viewport_rect();
     // PDF Simply: the rewritten paragraph would run past the bottom of the page (where its last
     // rows can't be seen), as the same rewrite used by Apply/Save measures it.
-    let past_bottom = view.text_background.draft_rect.zip(info.pages.get(page)).is_some_and(|(r, p)| (r[1] as f32) < p.crop[1] - 0.5);
+    let past_bottom = info.pages.get(page).is_some_and(|p| {
+        let bottom = p.crop[1] - 0.5;
+        view.text_background.draft_rect.is_some_and(|r| (r[1] as f32) < bottom)
+            || view.text_background.pushed_bottom.is_some_and(|b| (b as f32) < bottom)
+    });
     let clip = if viewport.is_positive() { viewport } else { ctx.content_rect() };
     let ed = view.line_editor.as_mut()?;
     if hold {
@@ -1032,7 +1057,8 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
                 let natural = ui.fonts_mut(|f| f.layout_job(job)).size().x;
                 natural.max(ed.size * 0.4).min((xf.rect.right() - ed.rect.left() - 36.0 * scale).max(ed.rect.width()))
             } else {
-                ed.rect.width().max(1.0)
+                // A narrow paragraph refilled to the page's text column (PDF Simply).
+                ed.column.map_or(ed.rect.width(), |c| c as f32 * scale).max(1.0)
             };
             ui.set_width(width);
             let measured = editor_galley(ui, ed, &ed.text, scale, width);
@@ -1134,7 +1160,7 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
 /// break (the row simply ran out of width and the next row continues the same paragraph)
 /// rather than the end of a paragraph (the next word would have fitted, a larger gap, or an
 /// indented first line).
-fn soft_breaks(block: &pdfcraft_engine::TextBlock, lines: &[pdfcraft_engine::TextLine]) -> Vec<bool> {
+fn soft_breaks(block: &pdfcraft_engine::TextBlock, lines: &[pdfcraft_engine::TextLine], right: f64) -> Vec<bool> {
     let rows: Vec<([f64; 4], f64, &pdfcraft_engine::TextLine)> = block
         .rows
         .iter()
@@ -1160,7 +1186,9 @@ fn soft_breaks(block: &pdfcraft_engine::TextBlock, lines: &[pdfcraft_engine::Tex
             let chars = next_line.text.chars().count().max(1) as f64;
             let char_width = ((next_line.rect[2] - next_line.rect[0]) / chars).max(0.1);
             let word = next_line.text.split_whitespace().next().map_or(0, |w| w.chars().count()) as f64 * char_width;
-            let would_fit = prev[2] + char_width + word <= block.rect[2] - 0.5;
+            // Measured against the text column's right edge, not the paragraph's own (a list
+            // of short rows is narrower than the column it sits in).
+            let would_fit = prev[2] + char_width + word <= right - 0.5;
             let hyphenated = w[0].2.text.trim_end().ends_with('-');
             let indented = next[0] - block.rect[0] > block.size * 0.8;
             (!would_fit || hyphenated) && *gap <= normal * 1.3 && !indented
@@ -1229,12 +1257,27 @@ fn refill_on_first_edit(ctx: &egui::Context, ed: &mut LineEditor) {
     if block.rows.len() < 2 || block.invisible {
         return;
     }
-    let soft = soft_breaks(&block, &lines);
+    // The page's text column: from the paragraph's left edge to the rightmost text on the page.
+    let right = lines.iter().filter(|l| !l.text.trim().is_empty()).map(|l| l.rect[2]).fold(block.rect[2], f64::max);
+    if right - block.rect[0] > (block.rect[2] - block.rect[0]) * 1.15 {
+        ed.column = Some(right - block.rect[0]);
+    }
+    let soft = soft_breaks(&block, &lines, block.rect[0] + ed.column.unwrap_or(block.rect[2] - block.rect[0]));
     if !soft.iter().any(|s| *s) {
         return;
     }
     let Some((text, map)) = refilled(&ed.text, &soft) else { return };
     ed.text = text;
+    ed.hard_gaps = block
+        .rows
+        .windows(2)
+        .zip(&soft)
+        .filter(|(_, s)| !**s)
+        .map(|(rows, _)| {
+            let baseline = |row: &Vec<usize>| row.first().and_then(|i| lines.get(*i)).map_or(0.0, |l| l.baseline()[1]);
+            (baseline(&rows[0]) - baseline(&rows[1])).abs()
+        })
+        .collect();
     if source_justified(&block, &lines, &soft) {
         ed.look.align = pdfcraft_engine::TextAlign::Justify;
     }
@@ -1305,6 +1348,8 @@ mod tests {
             extras: Extras::default(),
             extras0: Extras::default(),
             reflowed: false,
+            hard_gaps: Vec::new(),
+            column: None,
         };
         let ctx = egui::Context::default();
         let mut background = TextBackground::default();

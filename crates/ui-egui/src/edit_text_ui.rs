@@ -640,8 +640,11 @@ pub(crate) fn page_input(
     let boxes: Vec<Rect> = lines.iter().map(|l| xf.user_rect(info, page, l.rect.map(|v| v as f32)).expand(2.0)).collect();
     let painter = ui.painter();
     let active = view.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block);
+    // PDF Simply: only the paragraph under the pointer is outlined, so a page being edited
+    // looks like the page itself, with no frames left around every paragraph.
+    let hover = ui.input(|i| i.pointer.hover_pos());
     for (i, b) in boxes.iter().enumerate() {
-        if active != Some(i) {
+        if active != Some(i) && hover.is_some_and(|p| b.contains(p)) {
             painter.rect_stroke(*b, CornerRadius::same(2), Stroke::new(0.75, ACCENT.gamma_multiply(0.35)), egui::StrokeKind::Outside);
         }
     }

@@ -976,9 +976,13 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
     let font = editor_font(&ed.look, ed.size);
     let text_color = color32(ed.look.color);
     let mut done = None;
-    egui::Area::new(egui::Id::new("edit-text-line")).order(egui::Order::Foreground).fixed_pos(Pos2::new(ed.rect.left(), ed.rect.top())).show(
-        ctx,
-        |ui| {
+    // Not constrained to the screen: a paragraph taller than the window (or partly below it)
+    // must stay over its source lines, not be pushed up onto the lines above (PDF Simply).
+    egui::Area::new(egui::Id::new("edit-text-line"))
+        .order(egui::Order::Foreground)
+        .constrain(false)
+        .fixed_pos(Pos2::new(ed.rect.left(), ed.rect.top()))
+        .show(ctx, |ui| {
             // The editor opens at the source size. Once text changes, show the real draft
             // extent: single rows grow toward the page edge, paragraphs rewrap at their
             // source width, and the visible frame grows/shrinks vertically with their rows.
@@ -1048,8 +1052,7 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
                     done = Some(true);
                 }
             });
-        },
-    );
+        });
     match done {
         Some(apply) => {
             let ed = view.line_editor.take()?;
@@ -1063,6 +1066,20 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
         }
         None => None,
     }
+}
+
+/// Close the paragraph being typed in `view`, returning its edit when the text or style
+/// changed. Save, Save As and closing call it first, so the text in the box is what gets saved
+/// (PDF Simply: clicking the Save button used to save without it).
+pub(crate) fn take_open_edit(view: &mut DocView) -> Option<Edit> {
+    let ed = view.line_editor.take()?;
+    let style = ed.style();
+    (ed.text != ed.original || style != pdfcraft_engine::BlockStyle::default()).then_some(Edit::EditTextBlock {
+        page: ed.page,
+        block: ed.block,
+        text: ed.text,
+        style,
+    })
 }
 
 /// Caret colour that stays visible on a field filled with `fill`: black on light fills, white on dark ones.

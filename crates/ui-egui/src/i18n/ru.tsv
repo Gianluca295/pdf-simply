@@ -2344,3 +2344,4 @@ animation effects	Off	Выкл
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	Подпись НЕДЕЙСТВИТЕЛЬНА: на дату подписи срок сертификата {who} истёк (или ещё не начался).
 	Certificate valid from {from} to {to}	Сертификат действителен с {from} по {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	ИСТЁК {date}: подпись этим сертификатом будет недействительна.
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	Текст выходит за нижний край страницы: лишние строки не будут видны.

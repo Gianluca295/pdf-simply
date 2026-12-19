@@ -2561,3 +2561,4 @@ animation effects	Off	Desactivados
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	Firma NO válida: el certificado de {who} había caducado (o aún no era válido) en la fecha de la firma.
 	Certificate valid from {from} to {to}	Certificado válido del {from} al {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	CADUCADO el {date}: una firma hecha con este certificado no sería válida.
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	El texto sobrepasa el final de la página: las líneas de más no se verán.

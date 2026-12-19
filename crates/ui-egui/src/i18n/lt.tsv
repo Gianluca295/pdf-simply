@@ -2686,3 +2686,4 @@ key	Space	Tarpas
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	Parašas NEGALIOJA: {who} sertifikatas pasirašymo dieną buvo pasibaigęs (arba dar negaliojo).
 	Certificate valid from {from} to {to}	Sertifikatas galioja nuo {from} iki {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	PASIBAIGĘS {date}: šiuo sertifikatu sukurtas parašas negaliotų.
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	Tekstas išeina už puslapio apačios: perteklinės eilutės nebus matomos.

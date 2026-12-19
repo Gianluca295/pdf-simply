@@ -2395,3 +2395,4 @@ animation effects	Off	关
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	签名无效：签名之日 {who} 的证书已过期（或尚未生效）。
 	Certificate valid from {from} to {to}	证书有效期：{from} 至 {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	已于 {date} 过期：用此证书进行的签名将无效。
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	文字超出了页面底部：多出的行将不可见。

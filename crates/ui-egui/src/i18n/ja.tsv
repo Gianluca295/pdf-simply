@@ -2431,3 +2431,4 @@ animation effects	Off	オフ
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	署名は有効ではありません: 署名日の時点で {who} の証明書は期限切れ (またはまだ有効期間前) でした。
 	Certificate valid from {from} to {to}	証明書の有効期間: {from} ～ {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	{date} に期限切れ: この証明書で行った署名は有効になりません。
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	テキストがページの下端からはみ出しています: はみ出した行は表示されません。

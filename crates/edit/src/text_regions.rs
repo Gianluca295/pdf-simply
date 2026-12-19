@@ -207,6 +207,10 @@ pub(super) fn rewrite_styled_block(
         Some(t) if t != block.text => t,
         _ => &block.editor_text,
     };
+    let reflow = style.reflow == Some(true);
+    // Refilled rows don't keep the source rows' character and word spacing (justification).
+    let src_cs = |source: &TextLine| if reflow { 0.0 } else { source.origin.state.char_spacing };
+    let src_ws = |source: &TextLine| if reflow { 0.0 } else { source.origin.state.word_spacing };
     if draft.len() > 4_000_000 {
         return Err(EditError::Invalid("the replacement text is too large".into()));
     }
@@ -434,7 +438,13 @@ pub(super) fn rewrite_styled_block(
             ) * source.origin.state.scale
                 * across(source);
             let changed_face = style.resource.is_some() || overrides.get(&index).is_some_and(|r| r.family.is_some() || r.resource.is_some());
-            let factor = if nominal > 0.0 && !changed_face { ((source.rect[2] - source.rect[0]) / nominal).clamp(0.5, 2.0) } else { 1.0 };
+            let factor = if reflow {
+                1.0
+            } else if nominal > 0.0 && !changed_face {
+                ((source.rect[2] - source.rect[0]) / nominal).clamp(0.5, 2.0)
+            } else {
+                1.0
+            };
             calibration.insert(index, factor);
         }
     }
@@ -446,12 +456,8 @@ pub(super) fn rewrite_styled_block(
             &item.0.to_string(),
             size_of(source, item.1),
             source_space(doc, &fonts, m),
-            overrides
-                .get(&item.1)
-                .and_then(|r| r.char_spacing)
-                .or(style.char_spacing)
-                .map_or(source.origin.state.char_spacing, |c| c / source.origin.k.max(1e-6)),
-            source.origin.state.word_spacing,
+            overrides.get(&item.1).and_then(|r| r.char_spacing).or(style.char_spacing).map_or(src_cs(source), |c| c / source.origin.k.max(1e-6)),
+            src_ws(source),
         ) * overrides.get(&item.1).and_then(|r| r.scale).or(style.scale).map_or(source.origin.state.scale, |s| (s / 100.0).clamp(0.1, 10.0))
             * across(source)
             * calibration.get(&item.1).copied().unwrap_or(1.0)
@@ -474,10 +480,10 @@ pub(super) fn rewrite_styled_block(
                     .get(&item.1)
                     .and_then(|r| r.char_spacing)
                     .or(style.char_spacing)
-                    .map_or(source.origin.state.char_spacing, |s| s / source.origin.k.max(1e-6));
+                    .map_or(src_cs(source), |s| s / source.origin.k.max(1e-6));
                 width += (shaped.advance * size_of(source, item.1)
                     + spacing * string.chars().count() as f64
-                    + source.origin.state.word_spacing * string.matches(' ').count() as f64)
+                    + src_ws(source) * string.matches(' ').count() as f64)
                     * scale
                     * source.origin.k;
             } else {
@@ -488,6 +494,8 @@ pub(super) fn rewrite_styled_block(
         Ok(width)
     };
     let mut rows: Vec<Vec<(char, usize, String)>> = Vec::new();
+    // Whether each row ends its paragraph (an explicit break or the text's end).
+    let mut hard_ends: Vec<bool> = Vec::new();
     let mut row = Vec::new();
     let mut row_width = 0.0;
     // Wrap at word boundaries, retaining explicit source row breaks and whitespace.
@@ -496,6 +504,7 @@ pub(super) fn rewrite_styled_block(
         let Some(item) = chars.get(at) else { break };
         if item.0 == '\n' {
             rows.push(std::mem::take(&mut row));
+            hard_ends.push(true);
             row_width = 0.0;
             at += 1;
             continue;
@@ -513,6 +522,7 @@ pub(super) fn rewrite_styled_block(
                 row.pop();
             }
             rows.push(std::mem::take(&mut row));
+            hard_ends.push(false);
             row_width = 0.0;
         }
         row.extend_from_slice(word);
@@ -521,6 +531,7 @@ pub(super) fn rewrite_styled_block(
     }
     if !row.is_empty() {
         rows.push(row);
+        hard_ends.push(true);
     }
     for row in &rows {
         let text: String = row.iter().map(|v| v.0).collect();
@@ -538,7 +549,7 @@ pub(super) fn rewrite_styled_block(
         let mut at = 0;
         while let Some(item) = row.get(at) {
             let mut end = at + 1;
-            while row.get(end).is_some_and(|v| v.1 == item.1 && v.2 == item.2) {
+            while row.get(end).is_some_and(|v| v.1 == item.1 && v.2 == item.2 && !(reflow && row.get(end - 1).is_some_and(|p| p.0.is_whitespace()))) {
                 end += 1;
             }
             segment_advances.insert((row_index, at), row.get(at..end).unwrap_or_default().iter().map(&advance).sum::<f64>());
@@ -579,10 +590,31 @@ pub(super) fn rewrite_styled_block(
         })
         .rfind(|v| *v > 0.0)
         .unwrap_or(first.size * 1.5);
+    // PDF Simply: refilled rows are spaced evenly at the paragraph's own (smallest) leading,
+    // with its extra paragraph spacing only after a paragraph's last row, instead of sitting on
+    // the old rows' baselines (where a paragraph gap could fall mid-paragraph).
+    let gaps: Vec<f64> = block
+        .rows
+        .windows(2)
+        .filter_map(|rows| {
+            let a = rows[0].first().and_then(|i| lines.get(*i))?;
+            let b = rows[1].first().and_then(|i| lines.get(*i))?;
+            Some((a.origin.baseline - b.origin.baseline).abs())
+        })
+        .filter(|v| *v > 0.0)
+        .collect();
+    let even_leading = gaps.iter().copied().fold(f64::INFINITY, f64::min);
+    let paragraph_extra = gaps.iter().copied().fold(0.0, f64::max) - even_leading;
+    let even = reflow && even_leading.is_finite() && style.line_spacing.is_none() && style.size.is_none();
     let mut baseline = first.origin.baseline;
     for (row_index, row) in rows.iter().enumerate() {
         let anchor = block.rows.get(row_index).and_then(|r| r.first()).and_then(|i| lines.get(*i));
-        if style.line_spacing.is_none()
+        if even {
+            if row_index > 0 {
+                let after_paragraph = hard_ends.get(row_index - 1).copied().unwrap_or(false);
+                baseline -= even_leading + if after_paragraph && paragraph_extra > even_leading * 0.1 { paragraph_extra } else { 0.0 };
+            }
+        } else if style.line_spacing.is_none()
             && style.size.is_none()
             && let Some(anchor) = anchor
         {
@@ -594,6 +626,10 @@ pub(super) fn rewrite_styled_block(
         let original_rect = block.rows.get(row_index).and_then(|row| row_rect(row, lines)).unwrap_or(block.rect);
         let left = if style.width.is_none() && style.align.is_none() { original_rect[0] } else { block.rect[0] };
         let available = if style.width.is_none() && style.align.is_none() { original_rect[2] - original_rect[0] } else { width };
+        // Justified rows (all but a paragraph's last) spread their spaces to the full width.
+        let justify = align == crate::added::Align::Justify && !hard_ends.get(row_index).copied().unwrap_or(true);
+        let spaces = if justify { row.iter().enumerate().filter(|(i, c)| c.0.is_whitespace() && i + 1 < row.len()).count() } else { 0 };
+        let gap = if spaces > 0 { ((available - w) / spaces as f64).clamp(0.0, available) } else { 0.0 };
         let mut x = left
             + match align {
                 crate::added::Align::Center => (available - w) / 2.0,
@@ -605,13 +641,20 @@ pub(super) fn rewrite_styled_block(
             let Some(item) = row.get(pos) else { break };
             let source = lines.get(item.1).unwrap_or(first);
             let mut end = pos + 1;
-            while row.get(end).is_some_and(|other| other.1 == item.1 && other.2 == item.2) {
+            while row
+                .get(end)
+                .is_some_and(|other| other.1 == item.1 && other.2 == item.2 && !(reflow && row.get(end - 1).is_some_and(|p| p.0.is_whitespace())))
+            {
                 end += 1;
             }
             let segment = row.get(pos..end).unwrap_or_default();
             let string: String = segment.iter().map(|c| c.0).collect();
             let m = metrics.get(&item.2).ok_or_else(|| EditError::Invalid("the paragraph font is missing".into()))?;
             let mut state = source.origin.state.clone();
+            if reflow {
+                state.char_spacing = 0.0;
+                state.word_spacing = 0.0;
+            }
             state.font = Some((item.2.clone(), size_of(source, item.1)));
             if let Some(c) = overrides.get(&item.1).and_then(|r| r.char_spacing).or(style.char_spacing) {
                 state.char_spacing = c / source.origin.k.max(1e-6);
@@ -683,9 +726,14 @@ pub(super) fn rewrite_styled_block(
                 block_ops.push(Op::new("S", vec![]));
             }
             x += segment_width;
+            if gap > 0.0 && segment.last().is_some_and(|c| c.0.is_whitespace()) && end < row.len() {
+                x += gap;
+            }
             pos = end;
         }
-        baseline -= if style.line_spacing.is_none() && style.size.is_none() {
+        baseline -= if even {
+            0.0
+        } else if style.line_spacing.is_none() && style.size.is_none() {
             source_leading
         } else {
             style.line_spacing.unwrap_or(1.5).clamp(0.5, 5.0) * style.size.unwrap_or(anchor.size)

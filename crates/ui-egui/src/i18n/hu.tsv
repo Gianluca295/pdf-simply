@@ -2430,3 +2430,4 @@ animation effects	Off	Ki
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	Az aláírás NEM érvényes: {who} tanúsítványa az aláírás napján lejárt (vagy még nem volt érvényes).
 	Certificate valid from {from} to {to}	A tanúsítvány érvényes: {from} – {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	LEJÁRT: {date}. Az ezzel a tanúsítvánnyal készült aláírás nem lenne érvényes.
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	A szöveg túllóg az oldal alján: a többletsorok nem fognak látszani.

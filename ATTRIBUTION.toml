@@ -7,7 +7,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Greek UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "677ac927e88a9baeab9d9ef6fe62999c714b6d3f0a7a92261ff10728a65579f4"
+sha256 = "7c92aed8ad4bd07c1569f65bb0f64f8afaa764572ee89ef25dd12edfc31c7deb"
 
 # ATTRIBUTION.toml: one entry per asset (AGENTS.md §1). The source of truth for provenance and licences.
 # ATTRIBUTION.md is generated from this file: `cargo xtask assets --write`. Checked by `cargo xtask assets` (part of `xtask ci`).
@@ -30,7 +30,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Simplified Chinese UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "7a963d3362bac8e8f761c9a170f3fcb9ceacadca23ebdf06c11b45404f516843"
+sha256 = "c29d41fcdb1382ed5a8357091ce8ee21f8869675014816d5e8fb7b4c85bb4cfe"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/zh-hant.tsv"
@@ -41,7 +41,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Traditional Chinese UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "12f41217f3231ca0804708ed668de97229e5d89575b9646ff1d0724279ba4203"
+sha256 = "53f56318325e1d4df7304d055627336b833be947a38acec23b13a4b6945112ee"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/cs.tsv"
@@ -52,7 +52,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Czech UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "e2792dcfb75dc6088ffb99f1212adb0408d2d0d1fe8cb2904330fab25c91aa22"
+sha256 = "746de0a19dd2dcfd612e8e78302cb6601269350b82b432ca60bf750c18e55c30"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/pt-br.tsv"
@@ -63,7 +63,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Brazilian Portuguese UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "a3326aad80415861db2aadf26af802f4ae8bde9834780dc83dd19c526882a94d"
+sha256 = "0e076471a4fdabd6efca52faf2edd62f20ba90a33768d61f7dda5a26b0264757"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/es.tsv"
@@ -74,7 +74,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Spanish UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "9d1f670f09c2eb8a0f25a6d9e5335714f7f2c8a1057104e612dbc0cb7a9b53b8"
+sha256 = "723477656c8c632c0a307ac07f7a98e3330bf02f69d207ebeb7f965067fea15a"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/fr.tsv"
@@ -85,7 +85,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "French UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "2e255f0749f7d6e327d56f40e57b11d8d20c11426752e878333614ba95183224"
+sha256 = "e94bc038f660fdcc3503cc031461f8fd8185275aa1c912919b371a982a459a15"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/de.tsv"
@@ -96,7 +96,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "German UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "1bb84bf58489849c9d25ff03863a147326f2d27fc1aed9535249f5094f2b6479"
+sha256 = "3479e01f1b87dc7bad0f99cb1377d8880028291f8b4981541a1572312cf3bce6"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/te.tsv"
@@ -107,7 +107,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Telugu UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "6f7513d3779c5c4f34787e0525936128b4ba324e27677be640acdfe7407b7b58"
+sha256 = "6a6e56c2d0189c5741e94a9758e96d0a56f3c4fd2ca7740e9a0541223f96b076"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/it.tsv"
@@ -118,7 +118,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Italian UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "403a589261d49c7d23a3b47a912488014f90593cddf2c98557f228133c26fd70"
+sha256 = "34f69af728e006a29c8ffb923e5c35e1d841c4998785d73057574fcbb8163797"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/pl.tsv"
@@ -129,7 +129,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Polish UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "c90396ecb82c7e89158b88505cb4f96971ebc6c9fb7b16342be81ebc3163a7ae"
+sha256 = "407a9c396efcdfa6127653a03eea00ce844a0c349af2cb72c5a02d82625ba722"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/ru.tsv"
@@ -140,7 +140,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Russian UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "73e14583ea3bfbf99e0017a8c59ad090854cda621115b5e042efaa27d6d6c972"
+sha256 = "5256c91b1f132a9a38de3c7798814ca4c43e32d3b39decc4ec9b725d6abb403c"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/hu.tsv"
@@ -151,7 +151,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Hungarian UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "3084036aa00c3d3ce0d27f88d1427f766feb395f130951dcb220c1af3189b715"
+sha256 = "c40b8a1778953dce907539421f1a863d35a0bd51a6350deb75ac983a01e147d9"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/bg.tsv"
@@ -162,7 +162,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Bulgarian UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "5164537a7a741e2d89aedc219ad0a8e0ed9cc9c03e7123af0a1dbf567b379a86"
+sha256 = "61cf65abe91d06a73d4286d64a807b2e2a67bef73911531bd82b5f91c7534a2e"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/kk.tsv"
@@ -173,7 +173,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Kazakh UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "8987890448c3f00570cee917d38e3b410863145d67ac205d4d6222c51820d343"
+sha256 = "fc45989ba0d0b1f3ccba0ffbb8b68f91e4cd542795d7d2cb54fbce2fd02fcfae"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/ja.tsv"
@@ -184,7 +184,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Japanese UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "6eacf76455e9902ca3df413662c0e3e57645964ed5447e8754a96f24d21d9992"
+sha256 = "80465ed4061f6fdb7ced831318de53d81fcd94c2325f37829b7746c8b41ef858"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/uk.tsv"
@@ -195,7 +195,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Ukrainian UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "216bb0897585677101abdf9dc3a3473c9351528fbf133977216b2df9514285f8"
+sha256 = "db445bcc7f003fbfb5dee62ef7bd695135aefa8c571a6246b0900cfc6ba34a91"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/ar.tsv"
@@ -206,7 +206,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Arabic UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "6f33c6d74bc63df24e62c4c6da888a051be7285514de53635e62e67b993ffd26"
+sha256 = "9b88a981d12ac302c25e7718c0b860850ae2d3cf1504e88db88568bf12bdc1c5"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/tr.tsv"
@@ -217,7 +217,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Turkish UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "303b95076f47bfbac5c71be5c847f03f78a0640de0b64be5a89f2ec8b37c0f82"
+sha256 = "e399783f1d835ff7b805b76faa4899f49272541a5dad62b6091661ed94fe42bf"
 
 [[asset]]
 path = "crates/ui-egui/src/i18n/lt.tsv"
@@ -228,7 +228,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Lithuanian UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "8e4479001588e9dfa7b06dab782f2855377fe305b0a35ee7740d60966533e91d"
+sha256 = "8a74a7a99f28b17b5b26a187bbbfe3ddf38b201487a603ca4479ec8865fd22f3"
 
 [[asset]]
 path = "assets/icons/accessibility.svg"
@@ -3263,4 +3263,4 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Slovene UI strings, compiled in by crates/ui-egui/src/i18n/mod.rs"
-sha256 = "da10f2fa059fb0288ee2d25e8f6f43e701e482dcc3de6c0eac8f307c2b9ad3e1"
+sha256 = "fdbab09c81360531346e7bb51e287fb30c72a0e2c6c170156aa894087145a1e0"

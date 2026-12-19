@@ -283,16 +283,25 @@ impl TextBlock {
             original.push(self.spans.get(span).or_else(|| self.spans.last()).map_or(0, |(_, i)| *i));
         }
         let inherited = original.get(prefix.saturating_sub(1)).or_else(|| original.get(prefix)).copied().unwrap_or(0);
+        // PDF Simply: the middle is aligned character by character (a row break turned into a
+        // space is the same place), so a refilled paragraph keeps each run's style, not only
+        // the unchanged start and end.
+        let aligned = (new.len() < 200_000).then(|| align_chars(&old, &new.iter().map(|(_, c)| *c).collect::<Vec<_>>()));
         let mut result: Vec<(std::ops::Range<usize>, usize)> = Vec::new();
+        let mut last = inherited;
         for (i, (byte, ch)) in new.iter().enumerate() {
             let source = if i < prefix {
                 original.get(i).copied()
             } else if i >= new.len().saturating_sub(suffix) {
                 original.get(old.len().saturating_sub(new.len() - i)).copied()
+            } else if let Some(aligned) = &aligned {
+                // An inserted character takes the style of the one before it.
+                Some(aligned.get(i).copied().flatten().and_then(|o| original.get(o).copied()).unwrap_or(last))
             } else {
                 Some(inherited)
             }
             .unwrap_or(inherited);
+            last = source;
             let end = byte.saturating_add(ch.len_utf8());
             if let Some((range, _)) = result.last_mut().filter(|(_, prev)| *prev == source) {
                 range.end = end;
@@ -302,6 +311,47 @@ impl TextBlock {
         }
         result
     }
+}
+
+/// For each character of `new`, the index of the same character in `old`, or `None` when it
+/// was inserted: a greedy alignment that treats all whitespace (row breaks included) as equal
+/// and resynchronises after a local insertion or deletion by looking a little ahead.
+fn align_chars(old: &[char], new: &[char]) -> Vec<Option<usize>> {
+    const LOOKAHEAD: usize = 400;
+    const WINDOW: usize = 6;
+    let same = |a: char, b: char| a == b || (a.is_whitespace() && b.is_whitespace());
+    let matches_at = |i: usize, j: usize| {
+        (0..WINDOW).all(|k| match (old.get(i + k), new.get(j + k)) {
+            (Some(a), Some(b)) => same(*a, *b),
+            (None, None) => true,
+            _ => false,
+        })
+    };
+    let mut out = vec![None; new.len()];
+    let (mut i, mut j) = (0, 0);
+    while i < old.len() && j < new.len() {
+        if old.get(i).zip(new.get(j)).is_some_and(|(a, b)| same(*a, *b)) {
+            if let Some(slot) = out.get_mut(j) {
+                *slot = Some(i);
+            }
+            i += 1;
+            j += 1;
+            continue;
+        }
+        // The nearest resynchronisation: skip some of `old` (deleted) or of `new` (inserted).
+        let deleted = (1..LOOKAHEAD).find(|d| i + d < old.len() && matches_at(i + d, j));
+        let inserted = (1..LOOKAHEAD).find(|d| j + d < new.len() && matches_at(i, j + d));
+        match (deleted, inserted) {
+            (Some(d), Some(n)) if d <= n => i += d,
+            (Some(d), None) => i += d,
+            (_, Some(n)) => j += n,
+            (None, None) => {
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    out
 }
 
 impl TextLine {
@@ -1664,6 +1714,11 @@ pub struct BlockStyle {
     pub offset: Option<[f64; 2]>,
     /// Rewrap to this width in user space (dragging the box's edge).
     pub width: Option<f64>,
+    /// PDF Simply: the text was refilled to the paragraph's width (its soft line breaks
+    /// joined), so its rows no longer match the source rows. The source rows' justification
+    /// (glyphs stretched to the old line width, character and word spacing) is not carried
+    /// over; a justified paragraph is justified again with `align`.
+    pub reflow: Option<bool>,
     /// For an invisible paragraph ([`TextBlock::invisible`]): fill its old area with this colour
     /// (RGB 0–1) before the new text, hiding the scanned word beneath it.
     pub cover: Option<[f64; 3]>,
@@ -1722,6 +1777,7 @@ pub(crate) fn rewrite_block_with_limit(
                     || pdfcraft_fonts::source_shaping::required(draft)
                     || !pdfcraft_fonts::embedding::matching_faces(&b.base_font).is_empty()
             }) || registered_face
+                || style.reflow == Some(true)
                 || b.rows.iter().any(|row| row.len() > 1)
                 || members.iter().any(|line| line.font != first.font || line.size != first.size || line.color != first.color))
                 && style.family.is_none()

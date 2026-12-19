@@ -2429,3 +2429,4 @@ animation effects	Off	Өшірулі
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	Қолтаңба ЖАРАМСЫЗ: қол қойылған күні {who} сертификатының мерзімі өтіп кеткен (немесе әлі басталмаған).
 	Certificate valid from {from} to {to}	Сертификат {from} бастап {to} дейін жарамды
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	МЕРЗІМІ ӨТКЕН ({date}): осы сертификатпен қойылған қолтаңба жарамсыз болады.
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	Мәтін беттің төменгі шетінен асып кетеді: артық жолдар көрінбейді.

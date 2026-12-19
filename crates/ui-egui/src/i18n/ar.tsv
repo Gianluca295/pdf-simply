@@ -2452,3 +2452,4 @@ animation effects	Off	معطّلة
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	التوقيع غير صالح: كانت شهادة {who} منتهية (أو لم تكن سارية بعد) في تاريخ التوقيع.
 	Certificate valid from {from} to {to}	الشهادة صالحة من {from} إلى {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	منتهية في {date}: التوقيع بهذه الشهادة لن يكون صالحاً.
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	يتجاوز النص أسفل الصفحة: لن تظهر الأسطر الزائدة.

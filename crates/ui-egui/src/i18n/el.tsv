@@ -2441,3 +2441,4 @@ animation effects	Off	Ανενεργά
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	Η υπογραφή ΔΕΝ είναι έγκυρη: το πιστοποιητικό του/της {who} είχε λήξει (ή δεν ίσχυε ακόμη) την ημερομηνία υπογραφής.
 	Certificate valid from {from} to {to}	Πιστοποιητικό έγκυρο από {from} έως {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	ΕΛΗΞΕ στις {date}: μια υπογραφή με αυτό το πιστοποιητικό δεν θα ήταν έγκυρη.
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	Το κείμενο ξεπερνά το κάτω μέρος της σελίδας: οι επιπλέον γραμμές δεν θα φαίνονται.

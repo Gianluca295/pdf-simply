@@ -127,6 +127,9 @@ pub struct LineEditor {
     /// horizontal scale (%), and what they were.
     pub extras: Extras,
     extras0: Extras,
+    /// PDF Simply: the text was refilled on the first keystroke (its soft row breaks joined),
+    /// so the rewrite fills the paragraph's width instead of keeping the old rows.
+    pub reflowed: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -199,6 +202,7 @@ impl LineEditor {
                 .then_some(self.extras.line_spacing),
             char_spacing: (self.extras.char_spacing != self.extras0.char_spacing).then_some(self.extras.char_spacing),
             scale: (self.extras.scale != self.extras0.scale).then_some(self.extras.scale),
+            reflow: self.reflowed.then_some(true),
             ..Default::default()
         };
         if let Some(range) = &self.selection
@@ -755,6 +759,7 @@ pub(crate) fn page_input(
             look0: look_of(l),
             extras: Extras::default(),
             extras0: Extras::default(),
+            reflowed: false,
         });
     }
     true
@@ -820,6 +825,7 @@ fn editor_job(ui: &egui::Ui, ed: &LineEditor, text: &str, scale: f32, width: f32
         if centered {
             job.halign = egui::Align::Center;
         }
+        job.justify = ed.reflowed && ed.look.align == pdfcraft_engine::TextAlign::Justify;
         for (range, index) in block.edited_spans(text) {
             let Some(line) = lines.get(index) else { continue };
             let mut look = source_look(&line.base_font, line.size, line.color, line.bold, line.italic);
@@ -847,7 +853,12 @@ fn editor_job(ui: &egui::Ui, ed: &LineEditor, text: &str, scale: f32, width: f32
             }
             let native_width = ui.fonts_mut(|f| f.layout_no_wrap(line.text.clone(), font.clone(), Color32::BLACK).size().x);
             let target_width = ((line.rect[2] - line.rect[0]) * look.size / line.size.max(0.01)) as f32 * scale;
-            let spacing = if original_face { (target_width - native_width) / line.text.chars().count().saturating_sub(1).max(1) as f32 } else { 0.0 };
+            // Refilled rows don't match the source rows: no stretching to their old widths.
+            let spacing = if original_face && !ed.reflowed {
+                (target_width - native_width) / line.text.chars().count().saturating_sub(1).max(1) as f32
+            } else {
+                0.0
+            };
             job.append(
                 text.get(range).unwrap_or_default(),
                 0.0,
@@ -907,19 +918,36 @@ fn editor_galley(ui: &egui::Ui, ed: &LineEditor, text: &str, scale: f32, width: 
         };
         sources.windows(2).map(|r| (r[0].0 - r[1].0).abs()).rfind(|v| *v > 0.0).unwrap_or(fallback)
     };
+    // PDF Simply: refilled rows are spaced evenly, with the paragraph spacing only after a
+    // paragraph's last row, as the rewrite places them.
+    let gaps: Vec<f64> = sources.windows(2).map(|r| (r[0].0 - r[1].0).abs()).filter(|v| *v > 0.0).collect();
+    let even_leading = gaps.iter().copied().fold(f64::INFINITY, f64::min);
+    let paragraph_extra = gaps.iter().copied().fold(0.0, f64::max) - even_leading;
+    let even = ed.reflowed && even_leading.is_finite() && ed.extras.line_spacing <= 0.0 && ed.look.size == ed.look0.size;
+    let mut even_baseline = first_baseline;
+    let mut previous_ended_paragraph = false;
     let g = Arc::make_mut(&mut galley);
     let mut bounds = Rect::NOTHING;
     let mut meshes = Rect::NOTHING;
     for (index, placed) in g.rows.iter_mut().enumerate() {
         let (last_baseline, last_rect) = sources.last().copied().unwrap_or((first_baseline, first_rect));
-        let (baseline, source_rect) = sources
-            .get(index)
-            .copied()
-            .unwrap_or((last_baseline - index.saturating_add(1).saturating_sub(sources.len()) as f64 * leading, last_rect));
+        let (baseline, source_rect, source_baseline) = if even {
+            if index > 0 {
+                even_baseline -= even_leading + if previous_ended_paragraph && paragraph_extra > even_leading * 0.1 { paragraph_extra } else { 0.0 };
+            }
+            previous_ended_paragraph = placed.ends_with_newline;
+            (even_baseline, first_rect, first_baseline)
+        } else {
+            let (b, r) = sources
+                .get(index)
+                .copied()
+                .unwrap_or((last_baseline - index.saturating_add(1).saturating_sub(sources.len()) as f64 * leading, last_rect));
+            (b, r, sources.get(index).map_or(last_baseline, |s| s.0))
+        };
         let changed_size = ed.look.size != ed.look0.size;
         let ratio = if changed_size { ed.look.size / ed.look0.size.max(0.01) } else { 1.0 };
-        let ascent = (source_rect[3] - sources.get(index).map_or(last_baseline, |s| s.0)) as f32 * scale * ratio as f32;
-        let descent = (sources.get(index).map_or(last_baseline, |s| s.0) - source_rect[1]) as f32 * scale * ratio as f32;
+        let ascent = (source_rect[3] - source_baseline) as f32 * scale * ratio as f32;
+        let descent = (source_baseline - source_rect[1]) as f32 * scale * ratio as f32;
         let base_y = (block.rect[3] - baseline) as f32 * scale;
         let row = Arc::make_mut(&mut placed.row);
         placed.pos.y = base_y - ascent;
@@ -963,6 +991,9 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
     // The editor shows only where the page shows: rows scrolled out of the document view stay
     // hidden instead of being drawn over the toolbar and the panels (PDF Simply).
     let viewport = view.viewport_rect();
+    // PDF Simply: the rewritten paragraph would run past the bottom of the page (where its last
+    // rows can't be seen), as the same rewrite used by Apply/Save measures it.
+    let past_bottom = view.text_background.draft_rect.zip(info.pages.get(page)).is_some_and(|(r, p)| (r[1] as f32) < p.crop[1] - 0.5);
     let clip = if viewport.is_positive() { viewport } else { ctx.content_rect() };
     let ed = view.line_editor.as_mut()?;
     if hold {
@@ -1010,7 +1041,27 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
             // Unsupported source programs use an interface fallback whose glyph advances
             // can differ from the PDF's. Keep every visible row inside the growing frame.
             let live = draft_rect.map_or(visible, |bounds| bounds.union(visible));
-            ui.painter().rect_stroke(live.expand(2.0), CornerRadius::ZERO, Stroke::new(1.5, ACCENT), egui::StrokeKind::Outside);
+            let frame = if past_bottom { Color32::from_rgb(0xD7, 0x37, 0x3F) } else { ACCENT };
+            ui.painter().rect_stroke(
+                live.expand(2.0),
+                CornerRadius::ZERO,
+                Stroke::new(if past_bottom { 2.5 } else { 1.5 }, frame),
+                egui::StrokeKind::Outside,
+            );
+            if past_bottom {
+                // Where it can be read: above the bottom of the visible page.
+                let galley = ui.painter().layout(
+                    tl!("The text goes past the bottom of the page: the lines beyond it won't be visible.").to_string(),
+                    egui::FontId::proportional(14.0),
+                    Color32::WHITE,
+                    (live.width() - 16.0).max(200.0),
+                );
+                let bottom = live.bottom().min(xf.rect.bottom()).min(clip.bottom()) - 8.0;
+                let at = Pos2::new(live.left() + 8.0, bottom - galley.size().y - 8.0);
+                let back = Rect::from_min_size(at, galley.size()).expand(6.0);
+                ui.painter().rect_filled(back, CornerRadius::same(4), frame);
+                ui.painter().galley(at, galley, Color32::WHITE);
+            }
             // White, unless the text is too pale to read on white (white text from a coloured
             // banner, #913): then a dark box, with a caret that shows on it.
             let fill = if background_ready { Color32::TRANSPARENT } else { editor_fill(text_color) };
@@ -1044,6 +1095,9 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
                     ed.selection = (!selected.is_empty()).then(|| byte(selected.start.into())..byte(selected.end.into()));
                 }
                 let r = output.response;
+                if r.changed() && !ed.reflowed {
+                    refill_on_first_edit(ctx, ed);
+                }
                 if r.changed() {
                     // The next pass measures the updated draft with the Apply/Save rewrite.
                     ctx.request_repaint();
@@ -1073,6 +1127,127 @@ pub(crate) fn overlay(ctx: &egui::Context, view: &mut DocView, info: &DocInfo) -
             })
         }
         None => None,
+    }
+}
+
+/// PDF Simply: for each boundary between two source rows of `block`, whether it is a soft
+/// break (the row simply ran out of width and the next row continues the same paragraph)
+/// rather than the end of a paragraph (the next word would have fitted, a larger gap, or an
+/// indented first line).
+fn soft_breaks(block: &pdfcraft_engine::TextBlock, lines: &[pdfcraft_engine::TextLine]) -> Vec<bool> {
+    let rows: Vec<([f64; 4], f64, &pdfcraft_engine::TextLine)> = block
+        .rows
+        .iter()
+        .filter_map(|row| {
+            let first = row.first().and_then(|i| lines.get(*i))?;
+            let rect = row
+                .iter()
+                .filter_map(|i| lines.get(*i))
+                .map(|l| l.rect)
+                .reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+            Some((rect, first.baseline()[1], first))
+        })
+        .collect();
+    if rows.len() != block.rows.len() {
+        return vec![false; block.rows.len().saturating_sub(1)];
+    }
+    let gaps: Vec<f64> = rows.windows(2).map(|w| (w[0].1 - w[1].1).abs()).collect();
+    let normal = gaps.iter().copied().filter(|g| *g > 0.0).fold(f64::INFINITY, f64::min);
+    rows.windows(2)
+        .zip(&gaps)
+        .map(|(w, gap)| {
+            let (prev, (next, _, next_line)) = (w[0].0, w[1]);
+            let chars = next_line.text.chars().count().max(1) as f64;
+            let char_width = ((next_line.rect[2] - next_line.rect[0]) / chars).max(0.1);
+            let word = next_line.text.split_whitespace().next().map_or(0, |w| w.chars().count()) as f64 * char_width;
+            let would_fit = prev[2] + char_width + word <= block.rect[2] - 0.5;
+            let hyphenated = w[0].2.text.trim_end().ends_with('-');
+            let indented = next[0] - block.rect[0] > block.size * 0.8;
+            (!would_fit || hyphenated) && *gap <= normal * 1.3 && !indented
+        })
+        .collect()
+}
+
+/// `text` with its soft row breaks joined: a space for a break between words, nothing for a
+/// word hyphenated across rows. With, for each char index of `text`, its index afterwards.
+/// `None` when `text` no longer has one break per source row boundary (Enter was typed).
+fn refilled(text: &str, soft: &[bool]) -> Option<(String, Vec<usize>)> {
+    if text.matches('\n').count() != soft.len() {
+        return None;
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut out: Vec<char> = Vec::with_capacity(chars.len());
+    let mut map = Vec::with_capacity(chars.len() + 1);
+    let mut k = 0;
+    for (i, c) in chars.iter().enumerate() {
+        map.push(out.len());
+        if *c != '\n' {
+            out.push(*c);
+            continue;
+        }
+        let is_soft = soft.get(k).copied().unwrap_or(false);
+        k += 1;
+        if !is_soft {
+            out.push('\n');
+            continue;
+        }
+        let before = out.len().checked_sub(2).and_then(|j| out.get(j)).copied();
+        let after = chars.get(i + 1).copied();
+        if out.last() == Some(&'-') && before.is_some_and(char::is_lowercase) && after.is_some_and(char::is_lowercase) {
+            out.pop();
+            if let Some(m) = map.last_mut() {
+                *m = out.len();
+            }
+        } else if !out.last().is_some_and(|c| c.is_whitespace() || *c == '-') && !chars.get(i + 1).is_some_and(|c| c.is_whitespace()) {
+            // A row that already ends (or the next that starts) with a space needs no other, nor
+            // one ending with a real hyphen (Emilia-Romagna).
+            out.push(' ');
+        }
+    }
+    map.push(out.len());
+    Some((out.into_iter().collect(), map))
+}
+
+/// Whether the source paragraph was justified: its rows that end at a soft break reach the
+/// right edge.
+fn source_justified(block: &pdfcraft_engine::TextBlock, lines: &[pdfcraft_engine::TextLine], soft: &[bool]) -> bool {
+    let rights: Vec<f64> = block
+        .rows
+        .iter()
+        .zip(soft)
+        .filter(|(_, s)| **s)
+        .filter_map(|(row, _)| row.iter().filter_map(|i| lines.get(*i)).map(|l| l.rect[2]).reduce(f64::max))
+        .collect();
+    rights.len() >= 2 && rights.iter().all(|r| (block.rect[2] - r).abs() < block.size * 0.3)
+}
+
+/// The first keystroke in a paragraph refills it: soft row breaks are joined (the caret
+/// keeps its place), and a justified paragraph stays justified.
+fn refill_on_first_edit(ctx: &egui::Context, ed: &mut LineEditor) {
+    ed.reflowed = true;
+    let Some((block, lines)) = ed.source.clone() else { return };
+    if block.rows.len() < 2 || block.invisible {
+        return;
+    }
+    let soft = soft_breaks(&block, &lines);
+    if !soft.iter().any(|s| *s) {
+        return;
+    }
+    let Some((text, map)) = refilled(&ed.text, &soft) else { return };
+    ed.text = text;
+    if source_justified(&block, &lines, &soft) {
+        ed.look.align = pdfcraft_engine::TextAlign::Justify;
+    }
+    let id = egui::Id::new("edit-text-line-input");
+    if let Some(mut state) = egui::TextEdit::load_state(ctx, id)
+        && let Some(range) = state.cursor.char_range()
+    {
+        let moved = |c: egui::text::CCursor| {
+            let index: usize = c.index.into();
+            egui::text::CCursor::new(map.get(index).copied().unwrap_or(index))
+        };
+        state.cursor.set_char_range(Some(egui::text::CCursorRange::two(moved(range.secondary), moved(range.primary))));
+        state.store(ctx, id);
     }
 }
 
@@ -1129,6 +1304,7 @@ mod tests {
             look0: look_of(&block),
             extras: Extras::default(),
             extras0: Extras::default(),
+            reflowed: false,
         };
         let ctx = egui::Context::default();
         let mut background = TextBackground::default();
@@ -1170,5 +1346,22 @@ mod tests {
         assert_eq!(caret_color_on(Color32::from_rgb(0xFF, 0xFF, 0xF4)), Color32::BLACK);
         assert_eq!(caret_color_on(Color32::BLACK), Color32::WHITE);
         assert_eq!(caret_color_on(DARK_EDITOR_FILL), Color32::WHITE);
+    }
+}
+
+#[cfg(test)]
+mod refill_tests {
+    use super::refilled;
+
+    #[test]
+    fn soft_breaks_join_and_paragraphs_stay() {
+        let (text, map) = refilled("uno due\ntre quattro \ncinque\nSei", &[true, true, false]).unwrap();
+        assert_eq!(text, "uno due tre quattro cinque\nSei");
+        assert_eq!(map.len(), "uno due\ntre quattro \ncinque\nSei".chars().count() + 1);
+        assert_eq!(map[8], 8, "the caret after the joined break stays on the same letter");
+        // A word hyphenated across rows is joined; a real hyphen before a capital stays.
+        assert_eq!(refilled("pre-\ncedente Emilia-\nRomagna", &[true, true]).unwrap().0, "precedente Emilia-Romagna");
+        // Enter typed: the breaks no longer match the source rows, nothing is refilled.
+        assert!(refilled("a\nb\nc", &[true]).is_none());
     }
 }

@@ -3443,3 +3443,61 @@ fn an_items_measured_face_is_the_face_it_is_written_as() {
     let courier = |italic| Family::Courier.width("Anna", 12.0, false, italic);
     assert_eq!(courier(false), courier(true));
 }
+
+/// PDF Simply: a justified paragraph (word spacing per row, as Word writes it) refilled after
+/// an edit: its rows fill the paragraph's width again, all but the last justified to the
+/// right edge, and the old rows' spacing is not carried over.
+#[test]
+fn a_refilled_justified_paragraph_is_justified_again() {
+    let content = "BT /F1 12 Tf 72 700 Td 3 Tw (aaa bbb ccc ddd eee fff) Tj ET \
+                   BT /F1 12 Tf 72 686 Td 3 Tw (ggg hhh iii jjj kkk lll) Tj ET \
+                   BT /F1 12 Tf 72 672 Td (mmm) Tj ET";
+    let mut doc = text_page(content);
+    let blocks = text::text_blocks(&doc, 0).unwrap();
+    let block = blocks.iter().position(|b| b.text.contains("aaa")).unwrap();
+    assert_eq!(blocks[block].rows.len(), 3, "one paragraph of three rows");
+    let right = blocks[block].rect[2];
+    let style = text::BlockStyle { reflow: Some(true), align: Some(crate::added::Align::Justify), ..Default::default() };
+    let draft = "aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk lll mmm nnn ooo ppp qqq rrr";
+    text::rewrite_block(&mut doc, 0, block, Some(draft), &style).unwrap();
+    let doc = reopen(&doc);
+    let after = text::text_blocks(&doc, 0).unwrap();
+    let b = after.iter().find(|b| b.text.contains("aaa")).unwrap();
+    assert_eq!(b.text.split_whitespace().collect::<Vec<_>>().join(" "), draft, "all the words, in order");
+    let lines = text::text_lines(&doc, 0).unwrap();
+    let rows: Vec<[f64; 4]> = b
+        .rows
+        .iter()
+        .filter_map(|row| {
+            row.iter().filter_map(|i| lines.get(*i)).map(|l| l.rect).reduce(|a, c| [a[0].min(c[0]), a[1].min(c[1]), a[2].max(c[2]), a[3].max(c[3])])
+        })
+        .collect();
+    assert!(rows.len() >= 3, "the longer text takes more rows: {rows:?}");
+    for r in &rows[..rows.len() - 1] {
+        assert!((r[2] - right).abs() < 1.5, "a justified row ends at the right edge ({} vs {right})", r[2]);
+    }
+    let last = rows[rows.len() - 1];
+    assert!(last[2] < right - 5.0, "the last row is not stretched");
+}
+
+/// PDF Simply: refilling joins row breaks all through a paragraph; each run keeps its style.
+#[test]
+fn a_refilled_paragraph_keeps_each_runs_style() {
+    let doc = mixed_region_page();
+    let blocks = text::text_blocks(&doc, 0).unwrap();
+    let b = &blocks[1];
+    assert_eq!(b.editor_text, "About\nPlain bold text.\nItalic footer");
+    let draft = "About Plain bold text. Italic footer";
+    let spans = b.edited_spans(draft);
+    let source_at = |needle: &str| {
+        let at = draft.find(needle).unwrap();
+        spans.iter().find(|(r, _)| r.contains(&at)).map(|(_, s)| *s).unwrap()
+    };
+    let original_at = |needle: &str| {
+        let at = b.editor_text.find(needle).unwrap();
+        b.edited_spans(&b.editor_text).iter().find(|(r, _)| r.contains(&at)).map(|(_, s)| *s).unwrap()
+    };
+    for needle in ["About", "Plain", "bold", "Italic"] {
+        assert_eq!(source_at(needle), original_at(needle), "{needle} keeps its run");
+    }
+}

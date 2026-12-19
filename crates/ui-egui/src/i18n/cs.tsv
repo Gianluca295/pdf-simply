@@ -2505,3 +2505,4 @@ animation effects	Off	Vypnuto
 	Signature NOT valid: the certificate of {who} had expired (or was not yet valid) on the signing date.	Podpis NENÍ platný: certifikát {who} v den podpisu vypršel (nebo ještě nebyl platný).
 	Certificate valid from {from} to {to}	Certifikát platný od {from} do {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	VYPRŠEL {date}: podpis tímto certifikátem by nebyl platný.
+	The text goes past the bottom of the page: the lines beyond it won't be visible.	Text přesahuje spodní okraj stránky: řádky navíc nebudou vidět.

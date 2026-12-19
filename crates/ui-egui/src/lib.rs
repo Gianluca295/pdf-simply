@@ -2075,6 +2075,22 @@ impl PdfCraftApp {
     }
 
     /// Select the workspace and its matching tool panel, just like the mode bar.
+    /// PDF Simply: Edit text lives in the Edit a PDF panel, as in Acrobat. Once that panel is
+    /// left for another (another workspace, All tools), the tool ends: the paragraph being
+    /// typed is applied, not lost, and the faint frames around the paragraphs go away.
+    fn leave_edit_text_with_its_panel(&mut self) {
+        // A collapsed panel keeps the tool (more room to edit); another panel ends it.
+        if self.quick_tool != QuickTool::EditText || self.left == LeftPanel::Tool("edit") {
+            return;
+        }
+        if let Some((i, _)) = self.active_ids()
+            && let Some(edit) = self.views.get_mut(i).and_then(crate::edit_text_ui::take_open_edit)
+        {
+            self.apply_edit(edit);
+        }
+        self.quick_tool = QuickTool::Select;
+    }
+
     pub(crate) fn select_mode(&mut self, mode: Mode) {
         self.mode = mode;
         self.reveal_tools();
@@ -2929,6 +2945,7 @@ impl eframe::App for PdfCraftApp {
             }
         }
         self.poll_updates();
+        self.leave_edit_text_with_its_panel();
         self.poll_print();
         // Shortcuts deferred last frame: the text field has taken that frame's typing since.
         let deferred = std::mem::take(&mut self.deferred_commands);

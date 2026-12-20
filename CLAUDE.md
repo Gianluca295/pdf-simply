@@ -1,3 +1,9 @@
+<!-- PDF Simply (fork di Gianluca) -->
+> **REGOLA PRIMA DI TUTTO: con Gianluca si scrive SEMPRE e SOLO in italiano.** Ogni messaggio in
+> chat, ogni frase breve durante il lavoro, ogni riepilogo, ogni commit e ogni pull request. Mai
+> una riga in inglese: Gianluca non capisce l'inglese. Prima di inviare un messaggio, controlla
+> che sia tutto in italiano. Gianluca non è un programmatore: spiega in modo semplice.
+
 # PdfCraft — instructions for agents
 
 PdfCraft is a clean-room, open-source, Rust-native PDF application targeting Adobe Acrobat Pro parity. It runs natively on macOS, Windows, Linux and FreeBSD, and on the web via WASM. It is the sibling of `../photocraft` (a Photoshop-class editor) and follows the same conventions.

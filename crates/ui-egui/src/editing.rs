@@ -483,15 +483,23 @@ impl PdfCraftApp {
             self.notify(crate::content_ui::undrawable_message(c));
             return false;
         }
-        let typing = self
-            .views
-            .get(i)
-            .is_some_and(|v| v.pending_edit.is_some() || v.forms.focus.is_some() || v.fill_text.as_ref().is_some_and(|t| !t.text.trim().is_empty()));
+        let typing = self.views.get(i).is_some_and(|v| {
+            v.pending_edit.is_some()
+                || v.forms.focus.is_some()
+                || v.fill_text.as_ref().is_some_and(|t| !t.text.trim().is_empty())
+                || v.line_editor.as_ref().is_some_and(|ed| ed.has_unsaved_text())
+        });
         if self.active != Some(i) {
             if !typing {
                 return true;
             }
             self.active = Some(i);
+        }
+        // An open Edit text box: what is typed in it is part of what's saved.
+        if let Some(edit) = self.views.get_mut(i).and_then(crate::edit_text_ui::take_open_edit)
+            && !self.apply_edit(edit)
+        {
+            return false;
         }
         self.commit_form_typing() && self.commit_open_fill_text(id)
     }

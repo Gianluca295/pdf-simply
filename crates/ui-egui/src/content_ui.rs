@@ -379,7 +379,9 @@ pub(crate) fn page_input(
         }
         return consumed;
     }
-    if resp.double_clicked()
+    // PDF Simply: one click opens added text for typing, as it does for the page's own
+    // paragraphs in Edit text; a drag still moves it and its frame still resizes it.
+    if (resp.double_clicked() || resp.clicked() && corner.is_none())
         && let Some((i, a)) = hit
         && let AddedContent::Text(t) = &a.content
     {

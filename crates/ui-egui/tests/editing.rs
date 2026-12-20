@@ -2416,6 +2416,40 @@ fn editing_existing_text_in_place() {
     assert_eq!(texts_of(s, 0), ["Chapter One"], "the page shows it");
 }
 
+/// PDF Simply: Save with the Edit text box still open saves what is typed in it.
+#[test]
+fn save_includes_the_text_box_still_open() {
+    let dir = std::env::temp_dir().join(format!("pdfsimply-save-open-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("out.pdf");
+    let target = out.to_string_lossy().into_owned();
+    let mut h = harness(1, move |app| app.save_override = Some(target.clone()));
+    assert!(h.state_mut().execute("edit.edit_text"));
+    h.run_steps(2);
+    let r = h.state().views[0].page_screen_rect(0).expect("on screen");
+    let at = egui::pos2(r.left() + 40.0 / 200.0 * r.width(), r.top() + (300.0 - 158.0) / 300.0 * r.height());
+    h.hover_at(at);
+    h.run_steps(1);
+    h.drag_at(at);
+    h.run_steps(1);
+    h.drop_at(at);
+    h.run_steps(3);
+    assert!(h.state().views[0].line_editor.is_some(), "the line opens for editing");
+    h.state_mut().views[0].line_editor.as_mut().unwrap().text = "Chapter One".into();
+    h.run_steps(1);
+    // The Save button, with the box still open.
+    assert!(h.state_mut().execute("file.save"));
+    h.run_steps(2);
+    let s = h.state();
+    assert!(s.views[0].line_editor.is_none(), "saving closes the box");
+    let doc = s.session.get(s.views[0].id).unwrap();
+    assert!(!doc.dirty, "saved");
+    let mut session = pdfcraft_engine::Session::new();
+    let id = session.open("out.pdf", None, std::sync::Arc::new(std::fs::read(&out).unwrap()), None).expect("the saved file opens");
+    assert_eq!(session.get(id).unwrap().text_lines(0)[0].text, "Chapter One", "the typed text is in the file");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// One page whose only line is drawn twice at the same spot (fake bold, as many generated
 /// documents do).
 fn double_drawn() -> Vec<u8> {

@@ -25,6 +25,15 @@ fn row_rect(row: &[usize], lines: &[TextLine]) -> Option<[f64; 4]> {
     row.iter().filter_map(|i| lines.get(*i)).map(|l| l.rect).reduce(union)
 }
 
+/// PDF Simply: the height of one blank line in `block` (twice its smallest row spacing), so an
+/// empty line typed inside a paragraph with wide line spacing doesn't split it in two blocks.
+/// Zero until the block has two rows.
+fn blank_line(block: &TextBlock, lines: &[TextLine]) -> f64 {
+    let baselines: Vec<f64> = block.rows.iter().filter_map(|r| r.first().and_then(|i| lines.get(*i))).map(|l| l.origin.baseline).collect();
+    let smallest = baselines.windows(2).map(|w| (w[0] - w[1]).abs()).filter(|g| *g > 0.0).fold(f64::INFINITY, f64::min);
+    if smallest.is_finite() { smallest * 2.0 } else { 0.0 }
+}
+
 pub(super) fn group_blocks(lines: &[TextLine]) -> Vec<TextBlock> {
     group_layout(lines, true)
 }
@@ -105,7 +114,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 && aligned
                 && first.size.min(prev.size) >= first.size.max(prev.size) * 0.4
                 && gap > first.size.min(prev.size) * 0.8
-                && gap < first.size.max(prev.size) * 2.5
+                && (gap < first.size.max(prev.size) * 2.5 || gap < blank_line(block, lines) * 1.05)
         });
         if !joins {
             blocks.push(TextBlock {
@@ -630,7 +639,6 @@ pub(super) fn rewrite_styled_block(
         .filter(|v| *v > 0.0)
         .collect();
     let even_leading = gaps.iter().copied().fold(f64::INFINITY, f64::min);
-    let paragraph_extra = gaps.iter().copied().fold(0.0, f64::max) - even_leading;
     let even = reflow && even_leading.is_finite() && style.line_spacing.is_none() && style.size.is_none();
     let mut baseline = first.origin.baseline;
     for (row_index, row) in rows.iter().enumerate() {
@@ -641,7 +649,7 @@ pub(super) fn rewrite_styled_block(
                 baseline -= match hard_gaps.get(row_index - 1).copied().flatten() {
                     // A kept break keeps the spacing it had.
                     Some(gap) if after_paragraph => gap,
-                    _ if after_paragraph && paragraph_extra > even_leading * 0.1 => even_leading + paragraph_extra,
+                    // A break typed anew is an ordinary new line.
                     _ => even_leading,
                 };
             }

@@ -134,8 +134,6 @@ pub struct LineEditor {
     /// PDF Simply: the text was refilled on the first keystroke (its soft row breaks joined),
     /// so the rewrite fills the paragraph's width instead of keeping the old rows.
     pub reflowed: bool,
-    /// The spacing after each paragraph break the refill kept, in order (user space).
-    hard_gaps: Vec<f64>,
     /// A narrow paragraph (short rows) is refilled to the page's text column instead: its
     /// width in user space (PDF Simply).
     column: Option<f64>,
@@ -770,7 +768,6 @@ pub(crate) fn page_input(
             extras: Extras::default(),
             extras0: Extras::default(),
             reflowed: false,
-            hard_gaps: Vec::new(),
             column: None,
         });
     }
@@ -934,11 +931,12 @@ fn editor_galley(ui: &egui::Ui, ed: &LineEditor, text: &str, scale: f32, width: 
     // paragraph's last row, as the rewrite places them.
     let gaps: Vec<f64> = sources.windows(2).map(|r| (r[0].0 - r[1].0).abs()).filter(|v| *v > 0.0).collect();
     let even_leading = gaps.iter().copied().fold(f64::INFINITY, f64::min);
-    let paragraph_extra = gaps.iter().copied().fold(0.0, f64::max) - even_leading;
     let even = ed.reflowed && even_leading.is_finite() && ed.extras.line_spacing <= 0.0 && ed.look.size == ed.look0.size;
     let mut even_baseline = first_baseline;
     let mut previous_ended_paragraph = false;
     let mut breaks_seen = 0;
+    // The spacing each break keeps from the source, as the rewrite computes it.
+    let kept = if even { block.kept_break_gaps(lines, text) } else { Vec::new() };
     let g = Arc::make_mut(&mut galley);
     let mut bounds = Rect::NOTHING;
     let mut meshes = Rect::NOTHING;
@@ -946,10 +944,9 @@ fn editor_galley(ui: &egui::Ui, ed: &LineEditor, text: &str, scale: f32, width: 
         let (last_baseline, last_rect) = sources.last().copied().unwrap_or((first_baseline, first_rect));
         let (baseline, source_rect, source_baseline) = if even {
             if index > 0 {
-                even_baseline -= match ed.hard_gaps.get(breaks_seen).copied().filter(|_| previous_ended_paragraph) {
-                    // A kept break keeps the spacing it had.
+                even_baseline -= match kept.get(breaks_seen).copied().flatten().filter(|_| previous_ended_paragraph) {
+                    // A kept break keeps the spacing it had; a new one is an ordinary new line.
                     Some(gap) => gap,
-                    None if previous_ended_paragraph && paragraph_extra > even_leading * 0.1 => even_leading + paragraph_extra,
                     None => even_leading,
                 };
                 if previous_ended_paragraph {
@@ -1268,16 +1265,6 @@ fn refill_on_first_edit(ctx: &egui::Context, ed: &mut LineEditor) {
     }
     let Some((text, map)) = refilled(&ed.text, &soft) else { return };
     ed.text = text;
-    ed.hard_gaps = block
-        .rows
-        .windows(2)
-        .zip(&soft)
-        .filter(|(_, s)| !**s)
-        .map(|(rows, _)| {
-            let baseline = |row: &Vec<usize>| row.first().and_then(|i| lines.get(*i)).map_or(0.0, |l| l.baseline()[1]);
-            (baseline(&rows[0]) - baseline(&rows[1])).abs()
-        })
-        .collect();
     if source_justified(&block, &lines, &soft) {
         ed.look.align = pdfcraft_engine::TextAlign::Justify;
     }
@@ -1348,7 +1335,6 @@ mod tests {
             extras: Extras::default(),
             extras0: Extras::default(),
             reflowed: false,
-            hard_gaps: Vec::new(),
             column: None,
         };
         let ctx = egui::Context::default();

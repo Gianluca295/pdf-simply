@@ -2216,6 +2216,8 @@ impl PdfCraftApp {
         });
         // PDF Simply's own settings, added outside the macro (it is at its recursion limit).
         v["pkcs11_library"] = serde_json::json!(self.pkcs11_library);
+        // Marks settings saved since documents open at 100% by default (see the desktop app).
+        v["simply_zoom"] = serde_json::json!(true);
         v.to_string()
     }
 

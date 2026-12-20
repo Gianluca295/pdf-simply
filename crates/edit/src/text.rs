@@ -280,6 +280,44 @@ pub struct TextBlock {
 impl TextBlock {
     /// Preserve styles outside the changed range; inserted characters inherit the surrounding
     /// source run. Byte ranges are always UTF-8 boundaries. Linear time, including large edits.
+    /// PDF Simply: for each row break (`\n`) of `draft`, in order, the spacing of the source row
+    /// boundary it keeps (baseline to baseline), or `None` for a break typed anew, which takes
+    /// the paragraph's ordinary line spacing.
+    pub fn kept_break_gaps(&self, lines: &[TextLine], draft: &str) -> Vec<Option<f64>> {
+        let gaps: Vec<f64> = self
+            .rows
+            .windows(2)
+            .map(|rows| {
+                let a = rows[0].first().and_then(|i| lines.get(*i)).map_or(0.0, |l| l.origin.baseline);
+                let b = rows[1].first().and_then(|i| lines.get(*i)).map_or(0.0, |l| l.origin.baseline);
+                (a - b).abs()
+            })
+            .collect();
+        let old: Vec<char> = self.editor_text.chars().collect();
+        let new: Vec<char> = draft.chars().collect();
+        let aligned = if new.len() < 200_000 { align_chars(&old, &new) } else { Vec::new() };
+        // The source boundary each old break is (its index among the old breaks).
+        let mut boundary = 0;
+        let boundaries: Vec<usize> = old
+            .iter()
+            .map(|c| {
+                let b = boundary;
+                if *c == '\n' {
+                    boundary += 1;
+                }
+                b
+            })
+            .collect();
+        new.iter()
+            .enumerate()
+            .filter(|(_, c)| **c == '\n')
+            .map(|(j, _)| {
+                let o = aligned.get(j).copied().flatten()?;
+                (old.get(o) == Some(&'\n')).then(|| boundaries.get(o).and_then(|b| gaps.get(*b)).copied().filter(|g| *g > 0.0)).flatten()
+            })
+            .collect()
+    }
+
     pub fn edited_spans(&self, draft: &str) -> Vec<(std::ops::Range<usize>, usize)> {
         if self.editor_text.len() > 4_000_000 || draft.len() > 4_000_000 {
             return vec![(0..draft.len(), self.lines.first().copied().unwrap_or(0))];

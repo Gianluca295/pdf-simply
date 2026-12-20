@@ -349,8 +349,14 @@ fn app_creator<'a>(
         app.enable_desktop_theme();
         // The system's reopen-windows choice (macOS) starts the preference; a saved choice replaces it.
         app.reopen_last_session = reopen::system_default();
+        // PDF Simply: documents open at 100%, not at fit width. Settings saved before this choice
+        // carry "fit-width" only as the old default, so it is dropped once; a zoom chosen in
+        // Preferences afterwards is kept.
+        if let Some(defaults) = app.view_defaults.with_zoom("100%") {
+            app.view_defaults = defaults;
+        }
         if let Some(json) = cc.storage.and_then(|s| s.get_string("pdfcraft").or_else(|| s.get_string(LEGACY_STORAGE_KEY))) {
-            app.restore(&json);
+            app.restore(&without_old_default_zoom(&json));
         }
         app.integrated_titlebar = integrated;
         app.window_controls = window_controls;
@@ -717,6 +723,19 @@ fn pick_adapter(adapters: &[(u32, u32, eframe::wgpu::DeviceType)], displays: &[D
             (compositor != Some((*vendor, *device)), !drives_display, !drives_primary, rank)
         })
         .map(|(i, _)| i)
+}
+
+/// Saved settings without the default zoom when they predate PDF Simply's 100% default.
+fn without_old_default_zoom(json: &str) -> String {
+    match serde_json::from_str::<serde_json::Value>(json) {
+        Ok(mut v) if v.get("simply_zoom").is_none() => {
+            if let Some(o) = v.as_object_mut() {
+                o.remove("default_zoom");
+            }
+            v.to_string()
+        }
+        _ => json.to_string(),
+    }
 }
 
 #[cfg(test)]

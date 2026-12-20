@@ -1,0 +1,60 @@
+name: Pubblica PDF Simply
+
+# Costruisce PDF Simply per Windows (32 e 64 bit) e pubblica la release con i due zip.
+# Parte quando viene aggiornato il ramo `pubblica`, oppure a mano dalla scheda Actions.
+on:
+  push:
+    branches: [pubblica]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pubblica-simply
+  cancel-in-progress: false
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Strumenti per Windows
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 nasm zip
+          rustup target add x86_64-pc-windows-gnu i686-pc-windows-gnu
+
+      - name: Versione a 64 bit
+        run: |
+          cargo build --release -p pdfcraft --target x86_64-pc-windows-gnu
+          mkdir -p uscita/64
+          cp target/x86_64-pc-windows-gnu/release/pdfcraft.exe "uscita/64/PDF Simply.exe"
+          (cd uscita/64 && zip -9 ../PDF-Simply-64bit.zip "PDF Simply.exe")
+
+      - name: Versione a 32 bit
+        env:
+          CARGO_TARGET_I686_PC_WINDOWS_GNU_LINKER: i686-w64-mingw32-gcc
+        run: |
+          cargo build --release -p pdfcraft --target i686-pc-windows-gnu
+          mkdir -p uscita/32
+          cp target/i686-pc-windows-gnu/release/pdfcraft.exe "uscita/32/PDF Simply 32 bit.exe"
+          (cd uscita/32 && zip -9 ../PDF-Simply-32bit.zip "PDF Simply 32 bit.exe")
+
+      - name: Pubblica la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versione="$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+          etichetta="v${versione}"
+          if gh release view "$etichetta" >/dev/null 2>&1; then
+            gh release upload "$etichetta" uscita/PDF-Simply-32bit.zip uscita/PDF-Simply-64bit.zip --clobber
+            gh release edit "$etichetta" --notes-file packaging/simply/DESCRIZIONE-RELEASE.md
+          else
+            gh release create "$etichetta" uscita/PDF-Simply-32bit.zip uscita/PDF-Simply-64bit.zip \
+              --target "$GITHUB_SHA" \
+              --title "PDF Simply ${versione} (versione di prova)" \
+              --notes-file packaging/simply/DESCRIZIONE-RELEASE.md
+          fi

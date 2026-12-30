@@ -2396,3 +2396,6 @@ animation effects	Off	关
 	Certificate valid from {from} to {to}	证书有效期：{from} 至 {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	已于 {date} 过期：用此证书进行的签名将无效。
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	文字超出了页面底部：多出的行将不可见。
+	{printer} did not print the document	{printer} 没有打印文档
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	打印机驱动程序拒绝了该作业。您可以用电脑的默认 PDF 程序打开已准备好打印的文档，并从那里打印。
+	Open in the default program	用默认程序打开

@@ -34,6 +34,8 @@ riassume cosa è stato aggiunto o corretto rispetto a PdfCraft.
 ## Altre comodità
 
 - Pulsante × per chiudere il documento; i documenti si aprono al 100%.
+- Se una stampante rifiuta il lavoro (succede con alcuni driver, per esempio Brother MFC-J6945DW),
+  una finestra propone di aprire il documento pronto per la stampa con il programma predefinito.
 - Nome, icona e collegamenti di PDF Simply; riconoscimento a PdfCraft nelle informazioni.
 
 ## Limiti conosciuti

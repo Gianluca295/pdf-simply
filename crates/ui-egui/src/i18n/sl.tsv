@@ -2437,3 +2437,6 @@ animation effects	Off	Izklopljeni
 	Certificate valid from {from} to {to}	Potrdilo veljavno od {from} do {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	POTEKLO {date}: podpis s tem potrdilom ne bi bil veljaven.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Besedilo sega čez dno strani: odvečne vrstice ne bodo vidne.
+	{printer} did not print the document	{printer} ni natisnil dokumenta
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Gonilnik tiskalnika je zavrnil opravilo. Dokument, pripravljen za tisk, lahko odprete v privzetem programu za PDF in ga natisnete od tam.
+	Open in the default program	Odpri v privzetem programu

@@ -2345,3 +2345,6 @@ animation effects	Off	ఆఫ్
 	Certificate valid from {from} to {to}	సర్టిఫికెట్ చెల్లుబాటు {from} నుండి {to} వరకు
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	{date} న గడువు ముగిసింది: ఈ సర్టిఫికెట్‌తో చేసిన సంతకం చెల్లదు.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	టెక్స్ట్ పేజీ కింది అంచు దాటుతోంది: అదనపు పంక్తులు కనిపించవు.
+	{printer} did not print the document	{printer} పత్రాన్ని ముద్రించలేదు
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	ప్రింటర్ డ్రైవర్ పనిని తిరస్కరించింది. ముద్రణకు సిద్ధంగా ఉన్న పత్రాన్ని కంప్యూటర్ డిఫాల్ట్ PDF ప్రోగ్రామ్‌లో తెరిచి అక్కడి నుండి ముద్రించవచ్చు.
+	Open in the default program	డిఫాల్ట్ ప్రోగ్రామ్‌లో తెరువు

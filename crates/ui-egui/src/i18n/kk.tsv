@@ -2430,3 +2430,6 @@ animation effects	Off	Өшірулі
 	Certificate valid from {from} to {to}	Сертификат {from} бастап {to} дейін жарамды
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	МЕРЗІМІ ӨТКЕН ({date}): осы сертификатпен қойылған қолтаңба жарамсыз болады.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Мәтін беттің төменгі шетінен асып кетеді: артық жолдар көрінбейді.
+	{printer} did not print the document	{printer} құжатты басып шығармады
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Принтер драйвері тапсырманы қабылдамады. Басуға дайын құжатты компьютердің әдепкі PDF бағдарламасында ашып, сол жерден басып шығара аласыз.
+	Open in the default program	Әдепкі бағдарламада ашу

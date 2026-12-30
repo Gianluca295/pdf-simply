@@ -2506,3 +2506,6 @@ animation effects	Off	Vypnuto
 	Certificate valid from {from} to {to}	Certifikát platný od {from} do {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	VYPRŠEL {date}: podpis tímto certifikátem by nebyl platný.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Text přesahuje spodní okraj stránky: řádky navíc nebudou vidět.
+	{printer} did not print the document	{printer} dokument nevytiskla
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Ovladač tiskárny úlohu odmítl. Dokument připravený k tisku můžete otevřít ve výchozím programu pro PDF a vytisknout odtud.
+	Open in the default program	Otevřít ve výchozím programu

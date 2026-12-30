@@ -2432,3 +2432,6 @@ animation effects	Off	Désactivés
 	Certificate valid from {from} to {to}	Certificat valide du {from} au {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	EXPIRÉ le {date} : une signature faite avec ce certificat ne serait pas valide.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Le texte dépasse le bas de la page : les lignes en trop ne seront pas visibles.
+	{printer} did not print the document	{printer} n'a pas imprimé le document
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Le pilote de l'imprimante a refusé la tâche. Vous pouvez ouvrir le document, prêt à imprimer, dans le programme PDF par défaut de l'ordinateur et l'imprimer de là.
+	Open in the default program	Ouvrir dans le programme par défaut

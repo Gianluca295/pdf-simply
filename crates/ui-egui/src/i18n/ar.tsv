@@ -2453,3 +2453,6 @@ animation effects	Off	معطّلة
 	Certificate valid from {from} to {to}	الشهادة صالحة من {from} إلى {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	منتهية في {date}: التوقيع بهذه الشهادة لن يكون صالحاً.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	يتجاوز النص أسفل الصفحة: لن تظهر الأسطر الزائدة.
+	{printer} did not print the document	لم تطبع {printer} المستند
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	رفض برنامج تشغيل الطابعة المهمة. يمكنك فتح المستند الجاهز للطباعة في برنامج PDF الافتراضي وطباعته من هناك.
+	Open in the default program	فتح في البرنامج الافتراضي

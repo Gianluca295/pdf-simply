@@ -187,6 +187,70 @@ pub fn system_printers() -> PrinterSource {
     std::sync::Arc::new(spool::printers)
 }
 
+/// Why a job was not printed, and where its print-ready PDF was kept (when it could be).
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Debug)]
+pub(crate) struct PrintFailure {
+    pub message: String,
+    pub fallback: Option<std::path::PathBuf>,
+}
+
+/// A `file:` address for `path`, for the system to open with its default program.
+#[cfg(not(target_arch = "wasm32"))]
+fn file_url(path: &std::path::Path) -> String {
+    let mut url = String::from("file://");
+    let text = path.to_string_lossy().replace('\\', "/");
+    if !text.starts_with('/') {
+        url.push('/');
+    }
+    for c in text.chars() {
+        match c {
+            ' ' => url.push_str("%20"),
+            '%' => url.push_str("%25"),
+            '#' => url.push_str("%23"),
+            '?' => url.push_str("%3F"),
+            c => url.push(c),
+        }
+    }
+    url
+}
+
+/// The dialog shown when a printer refused a job: the reason, and the way out.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn refused_dialog(app: &mut PdfCraftApp, ctx: &egui::Context) {
+    let Some((printer, failure)) = app.print_tasks.refused.clone() else { return };
+    let t = Tokens::get(ctx);
+    let (mut open, mut close) = (false, false);
+    let modal = widgets::show_modal(ctx, "print-refused", |ui| {
+        ui.set_width(480.0);
+        ui.label(
+            egui::RichText::new(crate::i18n::fmt(tl!("{printer} did not print the document"), &[("printer", &printer)])).font(theme::semibold(17.0)),
+        );
+        ui.add_space(6.0);
+        ui.label(tl!(
+            "The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there."
+        ));
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new(&failure.message).small().color(t.text_muted));
+        ui.add_space(10.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if failure.fallback.is_some() && widgets::pill_button(ui, tl!("Open in the default program"), true).clicked() {
+                open = true;
+            }
+            if widgets::pill_button(ui, tl!("Close"), false).clicked() {
+                close = true;
+            }
+        });
+    });
+    if open && let Some(path) = &failure.fallback {
+        app.open_url(&file_url(path));
+        close = true;
+    }
+    if close || modal.should_close() {
+        app.print_tasks.refused = None;
+    }
+}
+
 /// The Print dialog's work in the background: the printer list being read, and the jobs being
 /// spooled (the printer each was sent to, and the spooler's answer).
 #[derive(Default)]
@@ -194,7 +258,11 @@ pub(crate) struct PrintTasks {
     #[cfg(not(target_arch = "wasm32"))]
     printers: Option<std::sync::mpsc::Receiver<Vec<spool::Printer>>>,
     #[cfg(not(target_arch = "wasm32"))]
-    jobs: Vec<(String, std::sync::mpsc::Receiver<Result<String, String>>)>,
+    jobs: Vec<(String, std::sync::mpsc::Receiver<Result<String, PrintFailure>>)>,
+    /// PDF Simply: a job the printer refused, with the print-ready PDF kept in a temporary
+    /// file to open in the system's default program instead.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) refused: Option<(String, PrintFailure)>,
     /// The browser print being drawn, a sheet a frame (`web_print`).
     #[cfg(target_arch = "wasm32")]
     web_job: Option<crate::web_print::WebPrintJob>,
@@ -317,12 +385,17 @@ impl PdfCraftApp {
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => true,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    finished.push((printer.clone(), Err("the print job stopped unexpectedly".into())));
+                    finished.push((printer.clone(), Err(PrintFailure { message: "the print job stopped unexpectedly".into(), fallback: None })));
                     false
                 }
             });
             for (printer, result) in finished {
-                self.report_print_job(&printer, result);
+                match result {
+                    Ok(msg) => self.report_print_job(&printer, Ok(msg)),
+                    // With the print-ready PDF kept, the dialog offers the way out.
+                    Err(failure) if failure.fallback.is_some() => self.print_tasks.refused = Some((printer, failure)),
+                    Err(failure) => self.report_print_job(&printer, Err(failure.message)),
+                }
             }
         }
     }
@@ -386,7 +459,14 @@ impl PdfCraftApp {
         let (tx, rx) = std::sync::mpsc::channel();
         let ctx = self.ctx.clone();
         std::thread::spawn(move || {
-            let _ = tx.send(spool::submit(&bytes, &job).map_err(|e| e.to_string()));
+            let result = spool::submit(&bytes, &job).map_err(|e| {
+                // PDF Simply: keep what was to be printed, so a driver that refuses the job
+                // doesn't leave the user without a way to print it.
+                let path = std::env::temp_dir().join("PDF-Simply-da-stampare.pdf");
+                let fallback = std::fs::write(&path, &bytes).is_ok().then_some(path);
+                PrintFailure { message: e.to_string(), fallback }
+            });
+            let _ = tx.send(result);
             if let Some(ctx) = ctx {
                 ctx.request_repaint();
             }
@@ -1120,5 +1200,19 @@ mod tests {
         later.sheet = 2;
         let rasters = preview_rasters(&later, &sizes, &labels, 2.0, 8192.0);
         assert!(rasters.iter().any(|(page, _)| *page == 2));
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod refused_tests {
+    use super::file_url;
+
+    #[test]
+    fn file_addresses_for_windows_and_unix_paths() {
+        assert_eq!(
+            file_url(std::path::Path::new("C:\\Users\\Mario Rossi\\AppData\\Local\\Temp\\PDF-Simply-da-stampare.pdf")),
+            "file:///C:/Users/Mario%20Rossi/AppData/Local/Temp/PDF-Simply-da-stampare.pdf"
+        );
+        assert_eq!(file_url(std::path::Path::new("/tmp/a#b 100%.pdf")), "file:///tmp/a%23b%20100%25.pdf");
     }
 }

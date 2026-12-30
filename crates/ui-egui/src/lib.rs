@@ -3015,7 +3015,8 @@ impl eframe::App for PdfCraftApp {
             );
             dialogs::show(self, &ctx);
             p7m_ui::dialog(self, &ctx);
-            p7m_ui::dialog(self, &ctx);
+            #[cfg(not(target_arch = "wasm32"))]
+            print_ui::refused_dialog(self, &ctx);
             // Notices too: a refused field value or a failed save must be seen in full screen.
             self.show_progress(&ctx);
             widgets::toast(self, &ctx);
@@ -3058,6 +3059,8 @@ impl eframe::App for PdfCraftApp {
         palette::show(self, &ctx);
         dialogs::show(self, &ctx);
         p7m_ui::dialog(self, &ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        print_ui::refused_dialog(self, &ctx);
         self.show_progress(&ctx);
         widgets::toast(self, &ctx);
         self.finish_render_frame(&ctx);

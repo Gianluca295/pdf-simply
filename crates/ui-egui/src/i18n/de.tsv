@@ -2433,3 +2433,6 @@ animation effects	Off	Aus
 	Certificate valid from {from} to {to}	Zertifikat gültig vom {from} bis {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	ABGELAUFEN am {date}: Eine Signatur mit diesem Zertifikat wäre nicht gültig.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Der Text reicht über das Seitenende hinaus: Die Zeilen darüber hinaus sind nicht sichtbar.
+	{printer} did not print the document	{printer} hat das Dokument nicht gedruckt
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Der Druckertreiber hat den Auftrag abgelehnt. Sie können das druckfertige Dokument im Standard-PDF-Programm Ihres Computers öffnen und von dort drucken.
+	Open in the default program	Im Standardprogramm öffnen

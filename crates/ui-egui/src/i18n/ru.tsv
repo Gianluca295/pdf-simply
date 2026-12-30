@@ -2345,3 +2345,6 @@ animation effects	Off	Выкл
 	Certificate valid from {from} to {to}	Сертификат действителен с {from} по {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	ИСТЁК {date}: подпись этим сертификатом будет недействительна.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Текст выходит за нижний край страницы: лишние строки не будут видны.
+	{printer} did not print the document	{printer} не напечатал документ
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Драйвер принтера отклонил задание. Вы можете открыть готовый к печати документ в программе PDF по умолчанию и напечатать его оттуда.
+	Open in the default program	Открыть в программе по умолчанию

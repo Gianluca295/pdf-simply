@@ -2687,3 +2687,6 @@ key	Space	Tarpas
 	Certificate valid from {from} to {to}	Sertifikatas galioja nuo {from} iki {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	PASIBAIGĘS {date}: šiuo sertifikatu sukurtas parašas negaliotų.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Tekstas išeina už puslapio apačios: perteklinės eilutės nebus matomos.
+	{printer} did not print the document	{printer} neišspausdino dokumento
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Spausdintuvo tvarkyklė atmetė užduotį. Spausdinti paruoštą dokumentą galite atidaryti numatytąja PDF programa ir spausdinti iš jos.
+	Open in the default program	Atidaryti numatytąja programa

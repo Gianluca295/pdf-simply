@@ -2442,3 +2442,6 @@ animation effects	Off	Ανενεργά
 	Certificate valid from {from} to {to}	Πιστοποιητικό έγκυρο από {from} έως {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	ΕΛΗΞΕ στις {date}: μια υπογραφή με αυτό το πιστοποιητικό δεν θα ήταν έγκυρη.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Το κείμενο ξεπερνά το κάτω μέρος της σελίδας: οι επιπλέον γραμμές δεν θα φαίνονται.
+	{printer} did not print the document	Ο {printer} δεν εκτύπωσε το έγγραφο
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Το πρόγραμμα οδήγησης του εκτυπωτή απέρριψε την εργασία. Μπορείτε να ανοίξετε το έγγραφο, έτοιμο για εκτύπωση, στο προεπιλεγμένο πρόγραμμα PDF και να το εκτυπώσετε από εκεί.
+	Open in the default program	Άνοιγμα στο προεπιλεγμένο πρόγραμμα

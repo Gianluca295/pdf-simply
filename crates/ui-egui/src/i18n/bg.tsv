@@ -2395,3 +2395,6 @@ animation effects	Off	Изключени
 	Certificate valid from {from} to {to}	Сертификатът е валиден от {from} до {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	ИЗТЕКЪЛ на {date}: подпис с този сертификат няма да е валиден.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Текстът излиза под долния край на страницата: излишните редове няма да се виждат.
+	{printer} did not print the document	{printer} не отпечата документа
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Драйверът на принтера отказа заданието. Можете да отворите готовия за печат документ в програмата за PDF по подразбиране и да го отпечатате оттам.
+	Open in the default program	Отвори в програмата по подразбиране

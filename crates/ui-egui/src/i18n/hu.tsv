@@ -2431,3 +2431,6 @@ animation effects	Off	Ki
 	Certificate valid from {from} to {to}	A tanúsítvány érvényes: {from} – {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	LEJÁRT: {date}. Az ezzel a tanúsítvánnyal készült aláírás nem lenne érvényes.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	A szöveg túllóg az oldal alján: a többletsorok nem fognak látszani.
+	{printer} did not print the document	{printer} nem nyomtatta ki a dokumentumot
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	A nyomtató illesztőprogramja elutasította a feladatot. A nyomtatásra kész dokumentumot megnyithatja a számítógép alapértelmezett PDF-programjában, és onnan kinyomtathatja.
+	Open in the default program	Megnyitás az alapértelmezett programban

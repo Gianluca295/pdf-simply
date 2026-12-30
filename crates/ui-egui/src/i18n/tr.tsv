@@ -2428,3 +2428,6 @@ animation effects	Off	Kapalı
 	Certificate valid from {from} to {to}	Sertifika geçerliliği: {from} – {to}
 	EXPIRED on {date}: a signature made with this certificate would not be valid.	SÜRESİ DOLDU ({date}): bu sertifikayla atılan imza geçerli olmaz.
 	The text goes past the bottom of the page: the lines beyond it won't be visible.	Metin sayfanın altından taşıyor: fazla satırlar görünmeyecek.
+	{printer} did not print the document	{printer} belgeyi yazdırmadı
+	The printer's driver refused the job. You can open the document, ready for printing, in your computer's default PDF program and print it from there.	Yazıcı sürücüsü işi reddetti. Yazdırmaya hazır belgeyi bilgisayarın varsayılan PDF programında açıp oradan yazdırabilirsiniz.
+	Open in the default program	Varsayılan programda aç
